@@ -1,0 +1,22 @@
+{
+  "variant": "preallocated-single",
+  "operations": 200,
+  "concurrency": 32,
+  "payloadBytes": 1048576,
+  "chunkBytes": 65536,
+  "chunksPerFile": 16,
+  "elapsedMs": 229.891,
+  "throughputFilesPerSecond": 869.98,
+  "throughputMiBPerSecond": 869.98,
+  "errors": 0,
+  "p50Ms": 33.653,
+  "p95Ms": 36.532,
+  "cpuUserMs": 198.906,
+  "cpuSystemMs": 50.462,
+  "cpuTotalMs": 249.368,
+  "cpuPercentOfOneCore": 108.47,
+  "peakRssMiB": 91.04,
+  "peakHeapUsedMiB": 5.27,
+  "peakExternalMiB": 10.89,
+  "peakArrayBuffersMiB": 9.02
+}

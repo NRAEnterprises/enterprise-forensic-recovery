@@ -1,0 +1,180 @@
+groups:
+  - name: enterprise-recovery.hash-worker-pool
+    interval: 30s
+    rules:
+      # The exporter samples every second by default. This alert allows for
+      # scrape delays and a short process pause before declaring telemetry stale.
+      - alert: HashWorkerPoolMetricsStale
+        expr: |
+          time() - recovery_hash_worker_pool_last_sample_timestamp_seconds{schema="recovery.cloud-hash-worker-metrics/v1"} > 120
+        for: 2m
+        labels:
+          severity: critical
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker pool metrics are stale
+          description: >-
+            No fresh scalingStatus() sample has been observed for more than
+            two minutes on {{ $labels.instance }}.
+          runbook_url: https://example.invalid/runbooks/hash-worker-pool-metrics-stale
+
+      # A load ratio of -1 is the exporter’s explicit sentinel for an
+      # unavailable load provider. This is actionable only in adaptive mode.
+      - alert: HashWorkerPoolLoadUnavailable
+        expr: |
+          recovery_hash_worker_pool_autoscale{schema="recovery.cloud-hash-worker-metrics/v1"} == 1
+            and recovery_hash_worker_pool_load_ratio{schema="recovery.cloud-hash-worker-metrics/v1"} < 0
+        for: 2m
+        labels:
+          severity: warning
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker autoscaler cannot read host load
+          description: >-
+            Adaptive sizing is enabled, but the normalized load ratio is
+            unavailable on {{ $labels.instance }}. Autoscaler decisions may be
+            based only on transfer activity.
+
+      # Matches the dashboard's orange load threshold.
+      - alert: HashWorkerPoolLoadHigh
+        expr: |
+          recovery_hash_worker_pool_load_ratio{schema="recovery.cloud-hash-worker-metrics/v1"} > 0.65
+            and recovery_hash_worker_pool_load_ratio{schema="recovery.cloud-hash-worker-metrics/v1"} <= 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker host load is elevated
+          description: >-
+            Normalized host load is {{ $value | humanizePercentage }} on
+            {{ $labels.instance }}, above the 0.65 scale-up threshold.
+
+      # Matches the dashboard's red load threshold.
+      - alert: HashWorkerPoolLoadCritical
+        expr: |
+          recovery_hash_worker_pool_load_ratio{schema="recovery.cloud-hash-worker-metrics/v1"} > 0.85
+        for: 5m
+        labels:
+          severity: critical
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker host load is critical
+          description: >-
+            Normalized host load is {{ $value | humanizePercentage }} on
+            {{ $labels.instance }}, above the 0.85 critical threshold.
+
+      # Matches the dashboard's orange transfer-pressure threshold of two
+      # active transfers per worker.
+      - alert: HashWorkerPoolTransferPressureHigh
+        expr: |
+          recovery_hash_worker_pool_active_transfers{schema="recovery.cloud-hash-worker-metrics/v1"}
+            / clamp_min(recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"}, 1) > 2
+        for: 5m
+        labels:
+          severity: warning
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker transfer pressure is elevated
+          description: >-
+            The pool has {{ $value | printf "%.2f" }} active transfers per
+            worker on {{ $labels.instance }}, above the dashboard warning
+            threshold of 2.
+
+      # Matches the dashboard's red transfer-pressure threshold of four
+      # active transfers per worker.
+      - alert: HashWorkerPoolTransferPressureCritical
+        expr: |
+          recovery_hash_worker_pool_active_transfers{schema="recovery.cloud-hash-worker-metrics/v1"}
+            / clamp_min(recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"}, 1) > 4
+        for: 2m
+        labels:
+          severity: critical
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker transfer pressure is critical
+          description: >-
+            The pool has {{ $value | printf "%.2f" }} active transfers per
+            worker on {{ $labels.instance }}, above the dashboard critical
+            threshold of 4.
+
+      # Detects a pool that has reached its configured ceiling while work is
+      # still above the nominal two-transfers-per-worker dashboard capacity.
+      - alert: HashWorkerPoolAtMaximumCapacity
+        expr: |
+          recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"}
+            >= recovery_hash_worker_pool_max_workers{schema="recovery.cloud-hash-worker-metrics/v1"}
+            and recovery_hash_worker_pool_active_transfers{schema="recovery.cloud-hash-worker-metrics/v1"}
+              > 2 * recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"}
+        for: 5m
+        labels:
+          severity: warning
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker pool is saturated at its maximum size
+          description: >-
+            The pool is at its configured maximum of
+            {{ $value | printf "%.0f" }} workers while transfer demand remains
+            above the nominal two transfers per worker.
+
+      # These are invariant violations and generally indicate a lifecycle or
+      # metric publication problem rather than normal operating conditions.
+      - alert: HashWorkerPoolBelowMinimum
+        expr: |
+          recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"}
+            < recovery_hash_worker_pool_min_workers{schema="recovery.cloud-hash-worker-metrics/v1"}
+        for: 2m
+        labels:
+          severity: critical
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker count is below configured minimum
+          description: >-
+            The exporter reports fewer active workers than the configured
+            minimum on {{ $labels.instance }}.
+
+      - alert: HashWorkerPoolAboveMaximum
+        expr: |
+          recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"}
+            > recovery_hash_worker_pool_max_workers{schema="recovery.cloud-hash-worker-metrics/v1"}
+        for: 2m
+        labels:
+          severity: critical
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker count exceeds configured maximum
+          description: >-
+            The exporter reports more active workers than the configured
+            maximum on {{ $labels.instance }}.
+
+      - alert: HashWorkerPoolTransfersWithoutWorkers
+        expr: |
+          recovery_hash_worker_pool_active_transfers{schema="recovery.cloud-hash-worker-metrics/v1"} > 0
+            and recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"} < 1
+        for: 1m
+        labels:
+          severity: critical
+          component: hash-worker-pool
+        annotations:
+          summary: Hash-worker pool has transfers but no workers
+          description: >-
+            Active transfers are waiting while the exporter reports zero
+            workers on {{ $labels.instance }}.
+
+      # Fixed-size mode is supported, so this is intentionally a warning and
+      # not a failure: operators may have selected fixed mode deliberately.
+      - alert: HashWorkerPoolAutoscalingDisabledUnderPressure
+        expr: |
+          recovery_hash_worker_pool_autoscale{schema="recovery.cloud-hash-worker-metrics/v1"} == 0
+            and recovery_hash_worker_pool_active_transfers{schema="recovery.cloud-hash-worker-metrics/v1"}
+              / clamp_min(recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"}, 1) > 2
+        for: 10m
+        labels:
+          severity: info
+          component: hash-worker-pool
+        annotations:
+          summary: Fixed-size hash-worker pool is under sustained pressure
+          description: >-
+            Autoscaling is disabled and transfer pressure has remained above
+            two active transfers per worker on {{ $labels.instance }} for ten
+            minutes.

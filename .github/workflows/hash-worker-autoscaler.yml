@@ -1,0 +1,179 @@
+name: Hash-worker autoscaler
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hash-worker-autoscaler-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+  # The live rules intentionally use production-oriented `for:` windows.
+  INTEGRATION_TIMEOUT_SECONDS: '600'
+  AUTOSCALE_BENCHMARK_REQUESTS: '10000'
+  AUTOSCALE_BENCHMARK_PROVIDER_DELAY_MS: '1'
+
+jobs:
+  validation:
+    name: Unit, package, and alert gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run repository tests
+        run: npm test
+
+      - name: Run alert simulations
+        run: npm run test:alerts
+
+      - name: Verify complete Prometheus alert-rule inventory
+        run: npm run check:prometheus-alert-rules
+
+      - name: Run Alertmanager routing tests
+        run: npm run test:alert-routing
+
+      - name: Run routing integration tests
+        run: npm run test:alert-routing:integration
+
+      - name: Gate alert evaluation performance
+        run: npm run check:alert-evaluation-performance
+
+      - name: Check package contents and syntax
+        run: |
+          npm run progress:check
+          npm run package:check
+          npm pack --dry-run
+          for file in bin/*.js src/*.js scripts/*.mjs; do
+            node --check "$file"
+          done
+
+  prometheus-alertmanager-integration:
+    name: Live Prometheus and Alertmanager integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify Docker and Compose
+        run: |
+          docker version
+          docker compose version
+
+      - name: Run live local-only observability integration
+        run: npm run integration:prometheus-alerts
+        env:
+          INTEGRATION_TIMEOUT_SECONDS: ${{ env.INTEGRATION_TIMEOUT_SECONDS }}
+
+      - name: Collect Compose diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/compose-diagnostics"
+          docker compose -f monitoring/integration/docker-compose.yml ps \
+            > "$RUNNER_TEMP/compose-diagnostics/compose-ps.txt" 2>&1 || true
+          docker compose -f monitoring/integration/docker-compose.yml logs --no-color \
+            > "$RUNNER_TEMP/compose-diagnostics/compose-logs.txt" 2>&1 || true
+
+      - name: Upload Compose diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hash-worker-compose-diagnostics-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/compose-diagnostics/
+            monitoring/integration/*.yml
+            monitoring/prometheus/*.yml
+          if-no-files-found: warn
+
+      - name: Ensure integration services are removed
+        if: always()
+        run: docker compose -f monitoring/integration/docker-compose.yml down --volumes --remove-orphans || true
+
+  autoscale-benchmark:
+    name: Autoscaler coalescing benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run reproducible benchmark
+        run: |
+          mkdir -p "$RUNNER_TEMP/autoscaler"
+          AUTOSCALE_BENCHMARK_OUTPUT="$RUNNER_TEMP/autoscaler/autoscale-coalescing-benchmark.json" \
+            npm run benchmark:autoscale-coalescing
+
+      - name: Verify bounded autoscaler invariants
+        run: |
+          node --input-type=module - "$RUNNER_TEMP/autoscaler/autoscale-coalescing-benchmark.json" <<'NODE'
+          import { readFile } from 'node:fs/promises';
+          import process from 'node:process';
+
+          const reportPath = process.argv[2];
+          const report = JSON.parse(await readFile(reportPath, 'utf8'));
+          const bounded = report.scenarios.find(({ mode }) => mode === 'bounded-coalesced');
+          if (!bounded) throw new Error('bounded-coalesced scenario is missing');
+          if (bounded.providerMaxInFlight !== 1) {
+            throw new Error(`provider concurrency was ${bounded.providerMaxInFlight}, expected 1`);
+          }
+          if (bounded.providerCalls >= report.parameters.requestCount) {
+            throw new Error(`provider calls were not coalesced: ${bounded.providerCalls}`);
+          }
+          if (bounded.coalescedRequests <= 0) {
+            throw new Error('benchmark did not observe any coalesced requests');
+          }
+          if (bounded.telemetry.autoscaleOperationsTotal > 2) {
+            throw new Error(`unexpected autoscale operation count: ${bounded.telemetry.autoscaleOperationsTotal}`);
+          }
+          console.log(JSON.stringify({
+            requestCount: report.parameters.requestCount,
+            providerCalls: bounded.providerCalls,
+            providerMaxInFlight: bounded.providerMaxInFlight,
+            autoscaleOperations: bounded.telemetry.autoscaleOperationsTotal,
+            coalescedRequests: bounded.coalescedRequests,
+          }, null, 2));
+          NODE
+
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: autoscale-coalescing-benchmark-${{ github.run_id }}
+          path: ${{ runner.temp }}/autoscaler/autoscale-coalescing-benchmark.json
+          if-no-files-found: error
+          retention-days: 14

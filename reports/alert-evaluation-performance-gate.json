@@ -1,0 +1,120 @@
+{
+  "schema": "recovery.alert-evaluation-performance-gate/v1",
+  "generatedAt": "2026-12-01T10:25:00.612Z",
+  "profile": {
+    "series": 10000,
+    "iterations": 100,
+    "warmup": 25,
+    "intervalSeconds": 30,
+    "runs": 3,
+    "pauseMs": 250
+  },
+  "thresholds": {
+    "p95CycleMs": 100,
+    "p99CycleMs": 150,
+    "maxCycleMs": 250,
+    "minRuleEvaluationsPerSecond": 1000000
+  },
+  "passed": true,
+  "runs": [
+    {
+      "run": 1,
+      "result": {
+        "totalSeriesEvaluated": 1000000,
+        "totalRuleEvaluations": 11000000,
+        "wallClockMs": 4636.2546,
+        "averageCycleMs": 46.3487,
+        "p50CycleMs": 46.074,
+        "p95CycleMs": 50.4882,
+        "p99CycleMs": 53.2032,
+        "maxCycleMs": 54.3715,
+        "cyclesPerSecond": 21.5691,
+        "seriesPerSecond": 215691.3477,
+        "ruleEvaluationsPerSecond": 2372604.8249,
+        "conditionMatches": 4000000,
+        "firingMatches": 4000000,
+        "firingMatchesByRule": {
+          "HashWorkerPoolMetricsStale": 1000000,
+          "HashWorkerPoolLoadUnavailable": 0,
+          "HashWorkerPoolLoadHigh": 0,
+          "HashWorkerPoolLoadCritical": 1000000,
+          "HashWorkerPoolTransferPressureHigh": 1000000,
+          "HashWorkerPoolTransferPressureCritical": 1000000,
+          "HashWorkerPoolAtMaximumCapacity": 0,
+          "HashWorkerPoolBelowMinimum": 0,
+          "HashWorkerPoolAboveMaximum": 0,
+          "HashWorkerPoolTransfersWithoutWorkers": 0,
+          "HashWorkerPoolAutoscalingDisabledUnderPressure": 0
+        }
+      },
+      "passed": true,
+      "violations": []
+    },
+    {
+      "run": 2,
+      "result": {
+        "totalSeriesEvaluated": 1000000,
+        "totalRuleEvaluations": 11000000,
+        "wallClockMs": 4563.6185,
+        "averageCycleMs": 45.6225,
+        "p50CycleMs": 45.3683,
+        "p95CycleMs": 48.4421,
+        "p99CycleMs": 49.8547,
+        "maxCycleMs": 50.3121,
+        "cyclesPerSecond": 21.9124,
+        "seriesPerSecond": 219124.3636,
+        "ruleEvaluationsPerSecond": 2410367.9997,
+        "conditionMatches": 4000000,
+        "firingMatches": 4000000,
+        "firingMatchesByRule": {
+          "HashWorkerPoolMetricsStale": 1000000,
+          "HashWorkerPoolLoadUnavailable": 0,
+          "HashWorkerPoolLoadHigh": 0,
+          "HashWorkerPoolLoadCritical": 1000000,
+          "HashWorkerPoolTransferPressureHigh": 1000000,
+          "HashWorkerPoolTransferPressureCritical": 1000000,
+          "HashWorkerPoolAtMaximumCapacity": 0,
+          "HashWorkerPoolBelowMinimum": 0,
+          "HashWorkerPoolAboveMaximum": 0,
+          "HashWorkerPoolTransfersWithoutWorkers": 0,
+          "HashWorkerPoolAutoscalingDisabledUnderPressure": 0
+        }
+      },
+      "passed": true,
+      "violations": []
+    },
+    {
+      "run": 3,
+      "result": {
+        "totalSeriesEvaluated": 1000000,
+        "totalRuleEvaluations": 11000000,
+        "wallClockMs": 4588.1541,
+        "averageCycleMs": 45.8681,
+        "p50CycleMs": 45.7395,
+        "p95CycleMs": 48.8612,
+        "p99CycleMs": 50.1529,
+        "maxCycleMs": 51.7989,
+        "cyclesPerSecond": 21.7953,
+        "seriesPerSecond": 217952.5738,
+        "ruleEvaluationsPerSecond": 2397478.3116,
+        "conditionMatches": 4000000,
+        "firingMatches": 4000000,
+        "firingMatchesByRule": {
+          "HashWorkerPoolMetricsStale": 1000000,
+          "HashWorkerPoolLoadUnavailable": 0,
+          "HashWorkerPoolLoadHigh": 0,
+          "HashWorkerPoolLoadCritical": 1000000,
+          "HashWorkerPoolTransferPressureHigh": 1000000,
+          "HashWorkerPoolTransferPressureCritical": 1000000,
+          "HashWorkerPoolAtMaximumCapacity": 0,
+          "HashWorkerPoolBelowMinimum": 0,
+          "HashWorkerPoolAboveMaximum": 0,
+          "HashWorkerPoolTransfersWithoutWorkers": 0,
+          "HashWorkerPoolAutoscalingDisabledUnderPressure": 0
+        }
+      },
+      "passed": true,
+      "violations": []
+    }
+  ]
+}

@@ -1,0 +1,778 @@
+[
+  {
+    "variant": "concat-dual",
+    "profileDurationUs": 921238,
+    "metrics": {
+      "variant": "concat-dual",
+      "operations": 200,
+      "concurrency": 32,
+      "payloadBytes": 1048576,
+      "chunkBytes": 65536,
+      "chunksPerFile": 16,
+      "elapsedMs": 850.536,
+      "throughputFilesPerSecond": 235.15,
+      "throughputMiBPerSecond": 235.15,
+      "errors": 0,
+      "p50Ms": 124.261,
+      "p95Ms": 169.84,
+      "cpuUserMs": 871.976,
+      "cpuSystemMs": 138.678,
+      "cpuTotalMs": 1010.654,
+      "cpuPercentOfOneCore": 118.83,
+      "peakRssMiB": 162.11,
+      "peakHeapUsedMiB": 5.27,
+      "peakExternalMiB": 96.38,
+      "peakArrayBuffersMiB": 94.52
+    },
+    "categories": {
+      "Runtime/other": 59280,
+      "Hashing": 569556,
+      "GC": 41800,
+      "Buffer allocation/copy": 250602
+    },
+    "top": [
+      [
+        [
+          "update",
+          "node:internal/crypto/hash",
+          132
+        ],
+        547064
+      ],
+      [
+        [
+          "_copyActual",
+          "node:buffer",
+          243
+        ],
+        209645
+      ],
+      [
+        [
+          "(garbage collector)",
+          "(runtime)",
+          0
+        ],
+        41800
+      ],
+      [
+        [
+          "createUnsafeBuffer",
+          "node:internal/buffer",
+          1082
+        ],
+        21590
+      ],
+      [
+        [
+          "(program)",
+          "(runtime)",
+          0
+        ],
+        17497
+      ],
+      [
+        [
+          "compileForInternalLoader",
+          "node:internal/bootstrap/realm",
+          385
+        ],
+        17062
+      ],
+      [
+        [
+          "FastBuffer",
+          "node:internal/buffer",
+          956
+        ],
+        15079
+      ],
+      [
+        [
+          "runOne",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          86
+        ],
+        10737
+      ],
+      [
+        [
+          "compileFunction",
+          "(runtime)",
+          0
+        ],
+        4266
+      ],
+      [
+        [
+          "runVariant",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          112
+        ],
+        4262
+      ],
+      [
+        [
+          "createPayload",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          34
+        ],
+        3211
+      ],
+      [
+        [
+          "Hash",
+          "node:internal/crypto/hash",
+          88
+        ],
+        2139
+      ],
+      [
+        [
+          "(anonymous)",
+          "(runtime)",
+          0
+        ],
+        2131
+      ],
+      [
+        [
+          "patchProcessObject",
+          "node:internal/process/pre_execution",
+          248
+        ],
+        1212
+      ],
+      [
+        [
+          "safeGetenv",
+          "(runtime)",
+          0
+        ],
+        1092
+      ],
+      [
+        [
+          "write",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          45
+        ],
+        1080
+      ],
+      [
+        [
+          "subarray",
+          "node:buffer",
+          1181
+        ],
+        1076
+      ],
+      [
+        [
+          "(anonymous)",
+          "node:internal/fs/sync_write_stream",
+          1
+        ],
+        1076
+      ],
+      [
+        [
+          "requireBuiltin",
+          "node:internal/bootstrap/realm",
+          422
+        ],
+        1075
+      ],
+      [
+        [
+          "fromArrayLike",
+          "node:buffer",
+          526
+        ],
+        1074
+      ]
+    ]
+  },
+  {
+    "variant": "concat-single",
+    "profileDurationUs": 487496,
+    "metrics": {
+      "variant": "concat-single",
+      "operations": 200,
+      "concurrency": 32,
+      "payloadBytes": 1048576,
+      "chunkBytes": 65536,
+      "chunksPerFile": 16,
+      "elapsedMs": 419.879,
+      "throughputFilesPerSecond": 476.33,
+      "throughputMiBPerSecond": 476.33,
+      "errors": 0,
+      "p50Ms": 52.757,
+      "p95Ms": 111.3,
+      "cpuUserMs": 483.452,
+      "cpuSystemMs": 75.507,
+      "cpuTotalMs": 558.959,
+      "cpuPercentOfOneCore": 133.12,
+      "peakRssMiB": 168.62,
+      "peakHeapUsedMiB": 5.27,
+      "peakExternalMiB": 59.63,
+      "peakArrayBuffersMiB": 57.77
+    },
+    "categories": {
+      "Runtime/other": 63547,
+      "Hashing": 156370,
+      "Buffer allocation/copy": 229222,
+      "GC": 38357
+    },
+    "top": [
+      [
+        [
+          "_copyActual",
+          "node:buffer",
+          243
+        ],
+        180852
+      ],
+      [
+        [
+          "update",
+          "node:internal/crypto/hash",
+          132
+        ],
+        147043
+      ],
+      [
+        [
+          "(garbage collector)",
+          "(runtime)",
+          0
+        ],
+        38357
+      ],
+      [
+        [
+          "createUnsafeBuffer",
+          "node:internal/buffer",
+          1082
+        ],
+        22654
+      ],
+      [
+        [
+          "FastBuffer",
+          "node:internal/buffer",
+          956
+        ],
+        21400
+      ],
+      [
+        [
+          "compileForInternalLoader",
+          "node:internal/bootstrap/realm",
+          385
+        ],
+        21337
+      ],
+      [
+        [
+          "(program)",
+          "(runtime)",
+          0
+        ],
+        16431
+      ],
+      [
+        [
+          "compileFunction",
+          "(runtime)",
+          0
+        ],
+        3206
+      ],
+      [
+        [
+          "createPayload",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          34
+        ],
+        3186
+      ],
+      [
+        [
+          "runOne",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          86
+        ],
+        2166
+      ],
+      [
+        [
+          "from",
+          "node:buffer",
+          301
+        ],
+        2136
+      ],
+      [
+        [
+          "read",
+          "(runtime)",
+          0
+        ],
+        1532
+      ],
+      [
+        [
+          "patchProcessObject",
+          "node:internal/process/pre_execution",
+          248
+        ],
+        1198
+      ],
+      [
+        [
+          "fromObject",
+          "node:buffer",
+          541
+        ],
+        1091
+      ],
+      [
+        [
+          "subarray",
+          "node:buffer",
+          1181
+        ],
+        1089
+      ],
+      [
+        [
+          "clearInterval",
+          "node:timers",
+          189
+        ],
+        1083
+      ],
+      [
+        [
+          "newResolveCache",
+          "node:internal/modules/esm/loader",
+          79
+        ],
+        1076
+      ],
+      [
+        [
+          "(anonymous)",
+          "node:crypto",
+          1
+        ],
+        1074
+      ],
+      [
+        [
+          "consoleCall",
+          "(runtime)",
+          0
+        ],
+        1074
+      ],
+      [
+        [
+          "(anonymous)",
+          "node:internal/streams/readable",
+          1
+        ],
+        1073
+      ]
+    ]
+  },
+  {
+    "variant": "preallocated-dual",
+    "profileDurationUs": 705238,
+    "metrics": {
+      "variant": "preallocated-dual",
+      "operations": 200,
+      "concurrency": 32,
+      "payloadBytes": 1048576,
+      "chunkBytes": 65536,
+      "chunksPerFile": 16,
+      "elapsedMs": 642.433,
+      "throughputFilesPerSecond": 311.32,
+      "throughputMiBPerSecond": 311.32,
+      "errors": 0,
+      "p50Ms": 95.504,
+      "p95Ms": 113.983,
+      "cpuUserMs": 612.846,
+      "cpuSystemMs": 76.483,
+      "cpuTotalMs": 689.329,
+      "cpuPercentOfOneCore": 107.3,
+      "peakRssMiB": 91.06,
+      "peakHeapUsedMiB": 5.27,
+      "peakExternalMiB": 10.89,
+      "peakArrayBuffersMiB": 9.02
+    },
+    "categories": {
+      "Runtime/other": 59595,
+      "Hashing": 546441,
+      "Buffer allocation/copy": 93373,
+      "GC": 5829
+    },
+    "top": [
+      [
+        [
+          "update",
+          "node:internal/crypto/hash",
+          132
+        ],
+        514756
+      ],
+      [
+        [
+          "_copyActual",
+          "node:buffer",
+          243
+        ],
+        78942
+      ],
+      [
+        [
+          "compileForInternalLoader",
+          "node:internal/bootstrap/realm",
+          385
+        ],
+        21336
+      ],
+      [
+        [
+          "runOne",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          86
+        ],
+        21000
+      ],
+      [
+        [
+          "(program)",
+          "(runtime)",
+          0
+        ],
+        16767
+      ],
+      [
+        [
+          "createUnsafeBuffer",
+          "node:internal/buffer",
+          1082
+        ],
+        12293
+      ],
+      [
+        [
+          "(garbage collector)",
+          "(runtime)",
+          0
+        ],
+        5829
+      ],
+      [
+        [
+          "compileFunction",
+          "(runtime)",
+          0
+        ],
+        5328
+      ],
+      [
+        [
+          "createPayload",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          34
+        ],
+        3192
+      ],
+      [
+        [
+          "now",
+          "(runtime)",
+          0
+        ],
+        2145
+      ],
+      [
+        [
+          "worker",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          136
+        ],
+        2134
+      ],
+      [
+        [
+          "runVariant",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          112
+        ],
+        2126
+      ],
+      [
+        [
+          "patchProcessObject",
+          "node:internal/process/pre_execution",
+          248
+        ],
+        1187
+      ],
+      [
+        [
+          "Hash",
+          "node:internal/crypto/hash",
+          88
+        ],
+        1103
+      ],
+      [
+        [
+          "internalBinding",
+          "node:internal/bootstrap/realm",
+          185
+        ],
+        1091
+      ],
+      [
+        [
+          "defineEventHandler",
+          "node:internal/event_target",
+          1134
+        ],
+        1086
+      ],
+      [
+        [
+          "URL",
+          "node:internal/url",
+          784
+        ],
+        1077
+      ],
+      [
+        [
+          "FastBuffer",
+          "node:internal/buffer",
+          956
+        ],
+        1075
+      ],
+      [
+        [
+          "createHash",
+          "node:crypto",
+          138
+        ],
+        1069
+      ],
+      [
+        [
+          "TracingChannel",
+          "node:diagnostics_channel",
+          284
+        ],
+        1068
+      ]
+    ]
+  },
+  {
+    "variant": "preallocated-single",
+    "profileDurationUs": 291757,
+    "metrics": {
+      "variant": "preallocated-single",
+      "operations": 200,
+      "concurrency": 32,
+      "payloadBytes": 1048576,
+      "chunkBytes": 65536,
+      "chunksPerFile": 16,
+      "elapsedMs": 229.891,
+      "throughputFilesPerSecond": 869.98,
+      "throughputMiBPerSecond": 869.98,
+      "errors": 0,
+      "p50Ms": 33.653,
+      "p95Ms": 36.532,
+      "cpuUserMs": 198.906,
+      "cpuSystemMs": 50.462,
+      "cpuTotalMs": 249.368,
+      "cpuPercentOfOneCore": 108.47,
+      "peakRssMiB": 91.04,
+      "peakHeapUsedMiB": 5.27,
+      "peakExternalMiB": 10.89,
+      "peakArrayBuffersMiB": 9.02
+    },
+    "categories": {
+      "Runtime/other": 59239,
+      "Hashing": 142883,
+      "Buffer allocation/copy": 88567,
+      "GC": 1068
+    },
+    "top": [
+      [
+        [
+          "update",
+          "node:internal/crypto/hash",
+          132
+        ],
+        135331
+      ],
+      [
+        [
+          "_copyActual",
+          "node:buffer",
+          243
+        ],
+        74075
+      ],
+      [
+        [
+          "compileForInternalLoader",
+          "node:internal/bootstrap/realm",
+          385
+        ],
+        18221
+      ],
+      [
+        [
+          "(program)",
+          "(runtime)",
+          0
+        ],
+        16023
+      ],
+      [
+        [
+          "createUnsafeBuffer",
+          "node:internal/buffer",
+          1082
+        ],
+        14492
+      ],
+      [
+        [
+          "compileFunction",
+          "(runtime)",
+          0
+        ],
+        7543
+      ],
+      [
+        [
+          "createPayload",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          34
+        ],
+        3215
+      ],
+      [
+        [
+          "createHash",
+          "node:crypto",
+          138
+        ],
+        2137
+      ],
+      [
+        [
+          "patchProcessObject",
+          "node:internal/process/pre_execution",
+          248
+        ],
+        1222
+      ],
+      [
+        [
+          "(idle)",
+          "(runtime)",
+          0
+        ],
+        1178
+      ],
+      [
+        [
+          "Hash",
+          "node:internal/crypto/hash",
+          88
+        ],
+        1124
+      ],
+      [
+        [
+          "(anonymous)",
+          "node:dgram",
+          1
+        ],
+        1095
+      ],
+      [
+        [
+          "makeBitMapDescriptor",
+          "node:internal/streams/readable",
+          129
+        ],
+        1093
+      ],
+      [
+        [
+          "ModuleWrap",
+          "(runtime)",
+          0
+        ],
+        1085
+      ],
+      [
+        [
+          "(anonymous)",
+          "node:internal/crypto/util",
+          1
+        ],
+        1078
+      ],
+      [
+        [
+          "(anonymous)",
+          "node:internal/perf/resource_timing",
+          1
+        ],
+        1078
+      ],
+      [
+        [
+          "Writable",
+          "node:internal/streams/writable",
+          392
+        ],
+        1076
+      ],
+      [
+        [
+          "getPathFromURLPosix",
+          "node:internal/url",
+          1558
+        ],
+        1074
+      ],
+      [
+        [
+          "compileSourceTextModule",
+          "node:internal/modules/esm/utils",
+          344
+        ],
+        1074
+      ],
+      [
+        [
+          "runVariant",
+          "file:///home/ubuntu/enterprise-forensic-recovery/scripts/benchmark-sink-hashing.mjs",
+          112
+        ],
+        1073
+      ]
+    ]
+  }
+]
