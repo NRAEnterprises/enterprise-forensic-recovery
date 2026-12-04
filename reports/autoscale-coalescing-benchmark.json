@@ -1,0 +1,80 @@
+{
+  "schema": "recovery.autoscale-coalescing-benchmark/v1",
+  "generatedAt": "2026-12-02T05:48:34.549Z",
+  "parameters": {
+    "requestCount": 10000,
+    "providerDelayMs": 1,
+    "nodeVersion": "v22.23.4"
+  },
+  "scenarios": [
+    {
+      "mode": "unbounded-concurrent",
+      "durationMs": 74.83639500000001,
+      "latency": {
+        "p50Ms": 34.106492999999986,
+        "p95Ms": 47.65300099999999,
+        "p99Ms": 48.849655999999996,
+        "maxMs": 49.98707900000001
+      },
+      "providerCalls": 10000,
+      "providerMaxInFlight": 10000,
+      "executedOperations": 10000,
+      "coalescedRequests": 0,
+      "coalescingRatio": 0
+    },
+    {
+      "mode": "unbounded-mutex",
+      "durationMs": 10910.130666000001,
+      "latency": {
+        "p50Ms": 5454.763588,
+        "p95Ms": 10363.929200999999,
+        "p99Ms": 10796.330138,
+        "maxMs": 10904.768978
+      },
+      "providerCalls": 10000,
+      "providerMaxInFlight": 1,
+      "executedOperations": 10000,
+      "coalescedRequests": 0,
+      "coalescingRatio": 0
+    },
+    {
+      "mode": "bounded-coalesced",
+      "durationMs": 44.20005000000128,
+      "latency": {
+        "p50Ms": 33.196711000000505,
+        "p95Ms": 36.84183200000007,
+        "p99Ms": 36.98167900000044,
+        "maxMs": 37.1782060000005
+      },
+      "providerCalls": 2,
+      "providerMaxInFlight": 1,
+      "executedOperations": 2,
+      "coalescedRequests": 9999,
+      "coalescingRatio": 0.9999,
+      "uniqueLoads": 1,
+      "telemetry": {
+        "autoscaleRequestsTotal": 10000,
+        "autoscaleOperationsTotal": 2,
+        "autoscaleCoalescedRequestsTotal": 9999
+      }
+    }
+  ],
+  "memory": {
+    "heapUsedDeltaBytes": 8579392,
+    "rssDeltaBytes": 26370048,
+    "before": {
+      "rss": 40955904,
+      "heapTotal": 5632000,
+      "heapUsed": 4577896,
+      "external": 1833922,
+      "arrayBuffers": 38023
+    },
+    "after": {
+      "rss": 67325952,
+      "heapTotal": 30797824,
+      "heapUsed": 13157288,
+      "external": 1896505,
+      "arrayBuffers": 10479
+    }
+  }
+}

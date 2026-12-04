@@ -1,0 +1,44 @@
+{
+  "$schema": "recovery.alertmanager-routing/v1",
+  "defaultReceiver": "hash-worker-default",
+  "groupBy": [
+    "alertname",
+    "component",
+    "severity"
+  ],
+  "routes": [
+    {
+      "name": "resolved-hash-worker",
+      "match": {
+        "component": "hash-worker-pool",
+        "severity": "critical"
+      },
+      "status": "resolved",
+      "receiver": "hash-worker-resolved"
+    },
+    {
+      "name": "critical-hash-worker",
+      "match": {
+        "component": "hash-worker-pool",
+        "severity": "critical"
+      },
+      "receiver": "hash-worker-critical"
+    },
+    {
+      "name": "warning-hash-worker",
+      "match": {
+        "component": "hash-worker-pool",
+        "severity": "warning"
+      },
+      "receiver": "hash-worker-warning"
+    },
+    {
+      "name": "info-hash-worker",
+      "match": {
+        "component": "hash-worker-pool",
+        "severity": "info"
+      },
+      "receiver": "hash-worker-info"
+    }
+  ]
+}

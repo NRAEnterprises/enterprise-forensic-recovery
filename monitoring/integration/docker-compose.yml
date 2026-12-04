@@ -1,0 +1,57 @@
+services:
+  fixture:
+    image: node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+    working_dir: /workspace
+    command: ["node", "scripts/prometheus-alert-fixture.mjs"]
+    environment:
+      PORT: "9464"
+      PROFILE: normal
+    volumes:
+      - ../..:/workspace:ro
+    expose:
+      - "9464"
+    ports:
+      - "127.0.0.1:19464:9464"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9464/health"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  prometheus:
+    image: prom/prometheus:v2.55.1@sha256:2659f4c2ebb718e7695cb9b25ffa7d6be64db013daba13e05c875451cf51b0d3
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../prometheus/hash-worker-pool-alerts.yml:/etc/prometheus/rules/hash-worker-pool-alerts.yml:ro
+    depends_on:
+      fixture:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:19090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0@sha256:e13b6ed5cb929eeaee733479dce55e10eb3bc2e9c4586c705a4e8da41e5eacf5
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:19093:9093"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 30

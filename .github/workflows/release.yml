@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the package to npm using trusted provenance
+        required: true
+        default: false
+        type: boolean
+      create_release:
+        description: Create a GitHub Release for the current tag or ref
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  gate:
+    name: Release gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://registry.npmjs.org
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run tests and package checks
+        run: |
+          npm test
+          npm run progress:check
+          npm run package:check
+          npm run pack:smoke
+          npm audit --omit=dev --audit-level=moderate
+      - name: Create release package
+        run: npm pack
+      - name: Generate CycloneDX SBOM
+        run: npm sbom --sbom-format cyclonedx > sbom.cdx.json
+      - name: Create SHA-256 checksums
+        shell: bash
+        run: sha256sum ./*.tgz sbom.cdx.json > SHA256SUMS
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: |
+            ./*.tgz
+            sbom.cdx.json
+            SHA256SUMS
+          if-no-files-found: error
+      - name: Publish to npm with provenance
+        if: ${{ inputs.publish }}
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Create GitHub Release
+        if: ${{ inputs.create_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            ./*.tgz
+            sbom.cdx.json
+            SHA256SUMS
