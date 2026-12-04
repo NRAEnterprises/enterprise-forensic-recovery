@@ -76,7 +76,12 @@ async function waitFor(label, check) {
 }
 
 function alertNames(alertResponse) {
-  return new Set((alertResponse.data || []).map((alert) => alert.labels?.alertname).filter(Boolean));
+  const alerts = Array.isArray(alertResponse.data?.alerts)
+    ? alertResponse.data.alerts
+    : Array.isArray(alertResponse.data)
+      ? alertResponse.data
+      : [];
+  return new Set(alerts.map((alert) => alert.labels?.alertname).filter(Boolean));
 }
 
 function notificationAlerts(notifications, status) {
