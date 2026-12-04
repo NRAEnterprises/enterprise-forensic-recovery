@@ -52,6 +52,64 @@ test('hash worker pool autoscaler grows with active transfers and removes only i
   pool.close();
 });
 
+test('hash worker pool high-pressure matrix applies host-load suppression policy explicitly', async () => {
+  const cases = [
+    { name: 'low load', load: 0.2, transferCount: 6, expectedWorkers: 3 },
+    { name: 'elevated load', load: 0.75, transferCount: 6, expectedWorkers: 1 },
+    { name: 'critical load', load: 0.95, transferCount: 6, expectedWorkers: 1 },
+    { name: 'unavailable load', load: null, transferCount: 6, expectedWorkers: 3 },
+  ];
+
+  for (const scenario of cases) {
+    const workers = new HashWorkerPool({
+      minWorkers: 1,
+      maxWorkers: 4,
+      transfersPerWorker: 2,
+      scaleIntervalMs: 60_000,
+      loadProvider: () => scenario.load,
+    });
+    try {
+      for (let index = 0; index < scenario.transferCount; index += 1) {
+        await workers.begin(`${scenario.name}-${index}`);
+      }
+      assert.equal(workers.activeTransfers, scenario.transferCount, `${scenario.name} transfer count`);
+      assert.equal(workers.workerCount, scenario.expectedWorkers, `${scenario.name} worker target`);
+    } finally {
+      for (let index = 0; index < scenario.transferCount; index += 1) {
+        await workers.abort(`${scenario.name}-${index}`);
+      }
+      await workers.close();
+    }
+  }
+});
+
+test('hash worker pool scales down idle workers after critical pressure subsides', async () => {
+  let load = 0.2;
+  const workers = new HashWorkerPool({
+    minWorkers: 1,
+    maxWorkers: 4,
+    transfersPerWorker: 2,
+    scaleIntervalMs: 60_000,
+    loadProvider: () => load,
+  });
+  try {
+    for (let index = 0; index < 6; index += 1) await workers.begin(`pressure-${index}`);
+    assert.equal(workers.workerCount, 3);
+
+    load = 0.95;
+    await workers.abort('pressure-0');
+    await workers.abort('pressure-1');
+    await workers.abort('pressure-2');
+    await workers.abort('pressure-3');
+    await workers.abort('pressure-4');
+    await workers.abort('pressure-5');
+    assert.equal(workers.activeTransfers, 0);
+    assert.equal(workers.workerCount, 1);
+  } finally {
+    await workers.close();
+  }
+});
+
 test('hash worker pool serializes overlapping autoscaler samples', async () => {
   const samples = [0.2, 0.9];
   let inFlight = 0;

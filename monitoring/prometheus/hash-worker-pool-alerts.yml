@@ -16,7 +16,7 @@ groups:
           description: >-
             No fresh scalingStatus() sample has been observed for more than
             two minutes on {{ $labels.instance }}.
-          runbook_url: https://example.invalid/runbooks/hash-worker-pool-metrics-stale
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpoolmetricsstale
 
       # A load ratio of -1 is the exporter’s explicit sentinel for an
       # unavailable load provider. This is actionable only in adaptive mode.
@@ -34,6 +34,7 @@ groups:
             Adaptive sizing is enabled, but the normalized load ratio is
             unavailable on {{ $labels.instance }}. Autoscaler decisions may be
             based only on transfer activity.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpoolloadunavailable
 
       # Matches the dashboard's orange load threshold.
       - alert: HashWorkerPoolLoadHigh
@@ -49,6 +50,7 @@ groups:
           description: >-
             Normalized host load is {{ $value | humanizePercentage }} on
             {{ $labels.instance }}, above the 0.65 scale-up threshold.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpoolloadhigh
 
       # Matches the dashboard's red load threshold.
       - alert: HashWorkerPoolLoadCritical
@@ -63,6 +65,7 @@ groups:
           description: >-
             Normalized host load is {{ $value | humanizePercentage }} on
             {{ $labels.instance }}, above the 0.85 critical threshold.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpoolloadcritical
 
       # Matches the dashboard's orange transfer-pressure threshold of two
       # active transfers per worker.
@@ -80,6 +83,7 @@ groups:
             The pool has {{ $value | printf "%.2f" }} active transfers per
             worker on {{ $labels.instance }}, above the dashboard warning
             threshold of 2.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpooltransferpressurehigh
 
       # Matches the dashboard's red transfer-pressure threshold of four
       # active transfers per worker.
@@ -97,6 +101,7 @@ groups:
             The pool has {{ $value | printf "%.2f" }} active transfers per
             worker on {{ $labels.instance }}, above the dashboard critical
             threshold of 4.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpooltransferpressurecritical
 
       # Detects a pool that has reached its configured ceiling while work is
       # still above the nominal two-transfers-per-worker dashboard capacity.
@@ -116,6 +121,7 @@ groups:
             The pool is at its configured maximum of
             {{ $value | printf "%.0f" }} workers while transfer demand remains
             above the nominal two transfers per worker.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpoolatmaximumcapacity
 
       # These are invariant violations and generally indicate a lifecycle or
       # metric publication problem rather than normal operating conditions.
@@ -132,6 +138,7 @@ groups:
           description: >-
             The exporter reports fewer active workers than the configured
             minimum on {{ $labels.instance }}.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpoolbelowminimum
 
       - alert: HashWorkerPoolAboveMaximum
         expr: |
@@ -146,6 +153,7 @@ groups:
           description: >-
             The exporter reports more active workers than the configured
             maximum on {{ $labels.instance }}.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpoolabovemaximum
 
       - alert: HashWorkerPoolTransfersWithoutWorkers
         expr: |
@@ -160,6 +168,7 @@ groups:
           description: >-
             Active transfers are waiting while the exporter reports zero
             workers on {{ $labels.instance }}.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpooltransferswithoutworkers
 
       # Fixed-size mode is supported, so this is intentionally a warning and
       # not a failure: operators may have selected fixed mode deliberately.
@@ -178,3 +187,4 @@ groups:
             Autoscaling is disabled and transfer pressure has remained above
             two active transfers per worker on {{ $labels.instance }} for ten
             minutes.
+          runbook_url: https://github.com/NRAEnterprises/enterprise-forensic-recovery/blob/main/docs/hash-worker-pool-runbook.md#hashworkerpoolautoscalingdisabledunderpressure

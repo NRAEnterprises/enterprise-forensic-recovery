@@ -19,7 +19,7 @@ The harness starts the three services, waits for readiness and a healthy scrape 
 The repository rules intentionally contain production-oriented `for:` windows. The default run can therefore take several minutes. The timeout is one global deadline for the complete integration run, including Compose startup, readiness, alert firing, notification delivery, resolution, and the final Prometheus query. Adjust it when needed:
 
 ```bash
-INTEGRATION_TIMEOUT_SECONDS=600 npm run integration:prometheus-alerts
+INTEGRATION_TIMEOUT_SECONDS=900 npm run integration:prometheus-alerts
 ```
 
 For debugging, keep the stack running after the assertions:

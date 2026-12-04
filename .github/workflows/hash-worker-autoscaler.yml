@@ -16,7 +16,9 @@ concurrency:
 env:
   NODE_VERSION: '22'
   # The live rules intentionally use production-oriented `for:` windows.
-  INTEGRATION_TIMEOUT_SECONDS: '600'
+  # Five-minute critical-load hold plus startup, firing, routing, and resolve
+  # phases require headroom on shared GitHub-hosted runners.
+  INTEGRATION_TIMEOUT_SECONDS: '900'
   AUTOSCALE_BENCHMARK_REQUESTS: '10000'
   AUTOSCALE_BENCHMARK_PROVIDER_DELAY_MS: '1'
 
@@ -68,7 +70,7 @@ jobs:
   prometheus-alertmanager-integration:
     name: Live Prometheus and Alertmanager integration
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@v4
