@@ -1,0 +1,18 @@
+global:
+  resolve_timeout: 1m
+
+route:
+  group_by:
+    - alertname
+    - component
+    - severity
+  group_wait: 1s
+  group_interval: 1s
+  repeat_interval: 1h
+  receiver: hash-worker-webhook
+
+receivers:
+  - name: hash-worker-webhook
+    webhook_configs:
+      - url: http://fixture:9464/alertmanager
+        send_resolved: true

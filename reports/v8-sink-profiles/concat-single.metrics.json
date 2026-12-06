@@ -1,0 +1,22 @@
+{
+  "variant": "concat-single",
+  "operations": 200,
+  "concurrency": 32,
+  "payloadBytes": 1048576,
+  "chunkBytes": 65536,
+  "chunksPerFile": 16,
+  "elapsedMs": 419.879,
+  "throughputFilesPerSecond": 476.33,
+  "throughputMiBPerSecond": 476.33,
+  "errors": 0,
+  "p50Ms": 52.757,
+  "p95Ms": 111.3,
+  "cpuUserMs": 483.452,
+  "cpuSystemMs": 75.507,
+  "cpuTotalMs": 558.959,
+  "cpuPercentOfOneCore": 133.12,
+  "peakRssMiB": 168.62,
+  "peakHeapUsedMiB": 5.27,
+  "peakExternalMiB": 59.63,
+  "peakArrayBuffersMiB": 57.77
+}

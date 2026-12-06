@@ -1,0 +1,51 @@
+{
+  "schema": "recovery.alert-evaluation-benchmark/v1",
+  "generatedAt": "2026-12-01T10:19:40.209Z",
+  "profile": "maximum-load-local-predicate-model",
+  "limitations": [
+    "This benchmark measures the repository-equivalent alert predicates, not a live Prometheus TSDB or query engine.",
+    "For server-side PromQL latency, run Prometheus with equivalent cardinality and benchmark its /api/v1/query_range or rule evaluation metrics."
+  ],
+  "configuration": {
+    "series": 10000,
+    "rules": 11,
+    "warmupIterations": 25,
+    "measuredIterations": 500,
+    "simulatedRuleIntervalSeconds": 30,
+    "syntheticProfile": {
+      "workers": 1,
+      "maxWorkers": 8,
+      "activeTransfers": 12,
+      "load": 0.95,
+      "autoscale": 1
+    }
+  },
+  "results": {
+    "totalSeriesEvaluated": 5000000,
+    "totalRuleEvaluations": 55000000,
+    "wallClockMs": 23471.6524,
+    "averageCycleMs": 46.9342,
+    "p50CycleMs": 46.1499,
+    "p95CycleMs": 52.5804,
+    "p99CycleMs": 61.2943,
+    "maxCycleMs": 68.8749,
+    "cyclesPerSecond": 21.3023,
+    "seriesPerSecond": 213022.9229,
+    "ruleEvaluationsPerSecond": 2343252.1515,
+    "conditionMatches": 20000000,
+    "firingMatches": 20000000,
+    "firingMatchesByRule": {
+      "HashWorkerPoolMetricsStale": 5000000,
+      "HashWorkerPoolLoadUnavailable": 0,
+      "HashWorkerPoolLoadHigh": 0,
+      "HashWorkerPoolLoadCritical": 5000000,
+      "HashWorkerPoolTransferPressureHigh": 5000000,
+      "HashWorkerPoolTransferPressureCritical": 5000000,
+      "HashWorkerPoolAtMaximumCapacity": 0,
+      "HashWorkerPoolBelowMinimum": 0,
+      "HashWorkerPoolAboveMaximum": 0,
+      "HashWorkerPoolTransfersWithoutWorkers": 0,
+      "HashWorkerPoolAutoscalingDisabledUnderPressure": 0
+    }
+  }
+}

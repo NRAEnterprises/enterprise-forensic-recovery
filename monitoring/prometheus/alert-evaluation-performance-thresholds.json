@@ -1,0 +1,17 @@
+{
+  "$schema": "recovery.alert-evaluation-performance-thresholds/v1",
+  "profile": {
+    "series": 10000,
+    "iterations": 100,
+    "warmup": 25,
+    "intervalSeconds": 30,
+    "runs": 3,
+    "pauseMs": 250
+  },
+  "thresholds": {
+    "p95CycleMs": 100,
+    "p99CycleMs": 150,
+    "maxCycleMs": 250,
+    "minRuleEvaluationsPerSecond": 1000000
+  }
+}
