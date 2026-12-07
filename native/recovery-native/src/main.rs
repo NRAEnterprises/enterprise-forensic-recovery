@@ -5,6 +5,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 pub mod cloud;
+pub mod google_drive;
 
 const CHUNK: usize = 1024 * 1024;
 
