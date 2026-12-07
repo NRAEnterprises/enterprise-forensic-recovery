@@ -22,6 +22,34 @@ pub const PROVIDER_ID: &str = "google-drive";
 pub const DRIVE_READ_ONLY_SCOPE: &str = "https://www.googleapis.com/auth/drive.readonly";
 const GOOGLE_FILES_MIME: &str = "application/vnd.google-apps.folder";
 
+const GOOGLE_EXPORT_FORMATS: &[(&str, &str)] = &[
+    ("application/pdf", ".pdf"),
+    ("text/plain", ".txt"),
+    (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".docx",
+    ),
+    ("application/vnd.oasis.opendocument.text", ".odt"),
+    ("application/rtf", ".rtf"),
+    ("text/html", ".html"),
+    ("application/epub+zip", ".epub"),
+    (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".xlsx",
+    ),
+    ("application/vnd.oasis.opendocument.spreadsheet", ".ods"),
+    ("text/csv", ".csv"),
+    ("text/tab-separated-values", ".tsv"),
+    (
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ".pptx",
+    ),
+    ("application/vnd.oasis.opendocument.presentation", ".odp"),
+    ("image/jpeg", ".jpg"),
+    ("image/png", ".png"),
+    ("image/svg+xml", ".svg"),
+];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GoogleDriveFile {
     pub id: String,
@@ -221,22 +249,7 @@ impl<T: GoogleDriveTransport + 'static> CloudConnector for GoogleDriveConnector<
             versions: true,
             resumable_downloads: true,
             provider_checksums: vec![ChecksumAlgorithm::Md5],
-            exports: vec![
-                ExportFormat {
-                    mime_type: "application/pdf".to_string(),
-                    extension: ".pdf".to_string(),
-                },
-                ExportFormat {
-                    mime_type: "text/plain".to_string(),
-                    extension: ".txt".to_string(),
-                },
-                ExportFormat {
-                    mime_type:
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                            .to_string(),
-                    extension: ".docx".to_string(),
-                },
-            ],
+            exports: google_export_formats(),
         }
     }
 
@@ -697,12 +710,9 @@ fn escape_query(value: &str) -> String {
 }
 
 fn validate_export(export: &ExportFormat) -> CloudResult<()> {
-    let allowed = [
-        "application/pdf",
-        "text/plain",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ];
-    if allowed.contains(&export.mime_type.as_str()) {
+    if GOOGLE_EXPORT_FORMATS.iter().any(|(mime_type, extension)| {
+        *mime_type == export.mime_type.as_str() && *extension == export.extension.as_str()
+    }) {
         Ok(())
     } else {
         Err(adapter_error(
@@ -712,6 +722,16 @@ fn validate_export(export: &ExportFormat) -> CloudResult<()> {
             "Requested Google-native export format is not allowlisted.",
         ))
     }
+}
+
+fn google_export_formats() -> Vec<ExportFormat> {
+    GOOGLE_EXPORT_FORMATS
+        .iter()
+        .map(|(mime_type, extension)| ExportFormat {
+            mime_type: (*mime_type).to_string(),
+            extension: (*extension).to_string(),
+        })
+        .collect()
 }
 
 fn validate_checkpoint(request: &DownloadRequest) -> CloudResult<()> {
@@ -800,12 +820,25 @@ mod tests {
     }
 
     #[test]
-    fn export_allowlist_rejects_arbitrary_mime_types() {
+    fn export_allowlist_supports_document_conversion_formats() {
         assert!(validate_export(&ExportFormat {
             mime_type: "application/pdf".into(),
             extension: ".pdf".into()
         })
         .is_ok());
+        for (mime_type, extension) in GOOGLE_EXPORT_FORMATS {
+            assert!(validate_export(&ExportFormat {
+                mime_type: (*mime_type).into(),
+                extension: (*extension).into(),
+            })
+            .is_ok());
+        }
+        assert!(validate_export(&ExportFormat {
+            mime_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                .into(),
+            extension: ".pdf".into(),
+        })
+        .is_err());
         assert_eq!(
             validate_export(&ExportFormat {
                 mime_type: "application/x-custom".into(),

@@ -244,6 +244,8 @@ A JSON file containing raw OAuth tokens is allowed only in a test fixture that i
 
 Google-native documents require an explicit export format selected by the operator. The result must record that the output is an export representation, not the original native provider object. Export format selection must be allowlisted; arbitrary MIME targets are rejected.
 
+The initial Google Drive adapter allowlists these MIME/extension pairs: PDF (`application/pdf`/`.pdf`), plain text (`text/plain`/`.txt`), DOCX, ODT, RTF, HTML, EPUB, XLSX, ODS, CSV, TSV, PPTX, ODP, JPEG, PNG, and SVG. MIME type and extension are validated as an exact pair; adding a provider format requires an explicit adapter change and test rather than accepting arbitrary custom MIME values.
+
 ### Listing safety
 
 The initial adapter must not recursively enumerate an entire Drive account automatically. The caller must supply at least one of:
