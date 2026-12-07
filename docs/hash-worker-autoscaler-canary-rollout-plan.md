@@ -249,3 +249,56 @@ Checked 2026-12-07 against [PR #1](https://github.com/NRAEnterprises/enterprise-
 - No newer workflow run exists after commit `b5dae07`.
 
 **Release decision:** Do not treat the PR as fully launch-ready until the cancelled cross-platform jobs are rerun or explicitly waived, and the skipped package release gate is either executed or formally determined to be unnecessary for this release. The live observability gate is green, but that does not substitute for the unresolved cross-platform/package checks.
+
+
+## 10. Operator checklist by rollout phase
+
+### Phase 0 — Canary deployment preparation
+
+- [ ] Confirm PR artifact, image/package digest, commit, and rollback artifact.
+- [ ] Confirm target host class, capacity limits, and effective autoscaler configuration.
+- [ ] Confirm `minWorkers`, `maxWorkers`, `transfersPerWorker`, `scaleIntervalMs`, and `loadProviderTimeoutMs` are explicitly recorded.
+- [ ] Confirm provider trust classification and isolation/resource controls.
+- [ ] Confirm ingestion throttling, traffic routing, checkpoint preservation, and stop-ingestion controls.
+- [ ] Confirm `/status`, `/metrics`, Prometheus target, all 11 alert rules, Alertmanager receivers, and runbook access.
+- [ ] Capture the baseline throughput, latency, CPU, RSS, event-loop, buffer-pool, retry, and hash-integrity measurements.
+- [ ] Record the on-call owner, release owner, service owner, and rollback approver.
+
+### Phase 1 — Canary deployment
+
+- [ ] Deploy one dark/shadow canary or one bounded production traffic slice.
+- [ ] Verify the artifact and effective configuration on the running instance.
+- [ ] Confirm the exporter is reachable only through the intended protected interface.
+- [ ] Confirm Prometheus reports the target `up` and the expected metric schema.
+- [ ] Verify workers start within configured bounds and active transfers are assigned to workers.
+- [ ] Verify no active transfer exists with zero workers.
+- [ ] Verify autoscale provider concurrency is one and pending autoscale work is bounded.
+- [ ] Confirm isolated provider children have the expected identity, environment, resource limits, and cleanup behavior.
+
+### Phase 2 — Canary validation
+
+- [ ] Observe one normal workload cycle.
+- [ ] Execute one controlled high-concurrency burst within the approved throttle.
+- [ ] Verify demand-based scale-up at low or unavailable load.
+- [ ] Verify high host load suppresses unsafe worker growth.
+- [ ] Verify idle workers scale down without terminating busy workers.
+- [ ] Compare throughput and end-to-end latency with the baseline.
+- [ ] Check CPU, RSS, garbage collection, event-loop delay, buffer-pool wait, and storage/network headroom.
+- [ ] Check transfer failures, retries, checkpoint recovery, and source/hash integrity.
+- [ ] Check autoscale requests, operations, coalesced requests, in-flight state, and pending state.
+- [ ] Confirm no critical, stale-metrics, worker-bound, or zero-worker alert fires.
+- [ ] If a warning alert fires, record its owner, cause, duration, mitigation, and resolution evidence.
+- [ ] Validate a controlled provider timeout or failure path where safe, confirming the pool returns unavailable load without blocking autoscaling.
+- [ ] Exercise graceful shutdown and confirm no orphaned workers, provider children, or uncommitted checkpoints remain.
+
+### Phase 3 — Promotion decision
+
+- [ ] Confirm zero hash-integrity mismatches and no unexplained transfer loss.
+- [ ] Confirm throughput, latency, resource, and buffer-pool measurements remain within approved bands.
+- [ ] Confirm Prometheus target and rule evaluation remain healthy throughout the observation window.
+- [ ] Confirm Alertmanager firing and resolved notifications reached the responsible receiver.
+- [ ] Confirm no rollback trigger occurred; document any approved exceptions.
+- [ ] Obtain release-owner and on-call approval to expand exposure.
+- [ ] Promote to the next batch or percentage only after the prior batch is stable.
+- [ ] Repeat validation after each expansion batch and pause immediately on a safety trigger.
+- [ ] After full rollout, retain heightened monitoring for the defined soak period and attach all evidence to the change record.
