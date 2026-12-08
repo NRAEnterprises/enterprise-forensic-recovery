@@ -69,6 +69,7 @@
     "benchmark:cloud": "node scripts/benchmark-cloud-ingestion.mjs",
     "benchmark:sink": "node scripts/benchmark-sink-hashing.mjs",
     "monitor:hash-workers": "node scripts/hash-worker-metrics.mjs",
+    "verify:hash-worker-deployment": "node scripts/verify-hash-worker-deployment.mjs",
     "test:alerts": "node scripts/test-hash-worker-alerts.mjs",
     "check:prometheus-alert-rules": "node scripts/check-prometheus-alert-rules.mjs",
     "load:test-alerts": "node scripts/load-test-hash-worker-alerts.mjs",
