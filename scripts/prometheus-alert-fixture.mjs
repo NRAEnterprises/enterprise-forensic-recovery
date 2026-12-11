@@ -8,12 +8,13 @@ const state = {
   profile: process.env.PROFILE || 'normal',
   notifications: [],
 };
+const startedAt = Date.now();
 
 const profiles = {
-  normal: { workers: 2, minWorkers: 1, maxWorkers: 4, activeTransfers: 0, load: 0.2, autoscale: 1 },
-  high: { workers: 1, minWorkers: 1, maxWorkers: 4, activeTransfers: 12, load: 0.95, autoscale: 1 },
-  unavailable: { workers: 1, minWorkers: 1, maxWorkers: 4, activeTransfers: 0, load: -1, autoscale: 1 },
-  fixed: { workers: 2, minWorkers: 2, maxWorkers: 2, activeTransfers: 6, load: 0.95, autoscale: 0 },
+  normal: { workers: 2, minWorkers: 1, maxWorkers: 4, activeTransfers: 0, load: 0.2, autoscale: 1, autoscaleRequests: 0, autoscaleOperations: 0, autoscaleCoalesced: 0, autoscaleInFlight: 0, autoscalePending: 0 },
+  high: { workers: 1, minWorkers: 1, maxWorkers: 4, activeTransfers: 12, load: 0.95, autoscale: 1, autoscaleRequests: 12, autoscaleOperations: 2, autoscaleCoalesced: 10, autoscaleInFlight: 0, autoscalePending: 0 },
+  unavailable: { workers: 1, minWorkers: 1, maxWorkers: 4, activeTransfers: 0, load: -1, autoscale: 1, autoscaleRequests: 1, autoscaleOperations: 1, autoscaleCoalesced: 0, autoscaleInFlight: 0, autoscalePending: 0 },
+  fixed: { workers: 2, minWorkers: 2, maxWorkers: 2, activeTransfers: 6, load: 0.95, autoscale: 0, autoscaleRequests: 0, autoscaleOperations: 0, autoscaleCoalesced: 0, autoscaleInFlight: 0, autoscalePending: 0 },
 };
 
 function json(response, status, value) {
@@ -44,11 +45,43 @@ function metrics() {
     '# HELP recovery_hash_worker_pool_autoscale Whether adaptive worker sizing is enabled.',
     '# TYPE recovery_hash_worker_pool_autoscale gauge',
     `recovery_hash_worker_pool_autoscale{${labels}} ${current.autoscale}`,
+    '# HELP recovery_hash_worker_pool_autoscale_requests_total Total autoscaleNow requests, including coalesced requests.',
+    '# TYPE recovery_hash_worker_pool_autoscale_requests_total counter',
+    `recovery_hash_worker_pool_autoscale_requests_total{${labels}} ${current.autoscaleRequests}`,
+    '# HELP recovery_hash_worker_pool_autoscale_operations_total Autoscale operations actually executed.',
+    '# TYPE recovery_hash_worker_pool_autoscale_operations_total counter',
+    `recovery_hash_worker_pool_autoscale_operations_total{${labels}} ${current.autoscaleOperations}`,
+    '# HELP recovery_hash_worker_pool_autoscale_coalesced_requests_total Autoscale requests served by a coalesced refresh.',
+    '# TYPE recovery_hash_worker_pool_autoscale_coalesced_requests_total counter',
+    `recovery_hash_worker_pool_autoscale_coalesced_requests_total{${labels}} ${current.autoscaleCoalesced}`,
+    '# HELP recovery_hash_worker_pool_autoscale_in_flight Whether an autoscale operation is currently executing.',
+    '# TYPE recovery_hash_worker_pool_autoscale_in_flight gauge',
+    `recovery_hash_worker_pool_autoscale_in_flight{${labels}} ${current.autoscaleInFlight}`,
+    '# HELP recovery_hash_worker_pool_autoscale_pending Whether a coalesced autoscale refresh is pending.',
+    '# TYPE recovery_hash_worker_pool_autoscale_pending gauge',
+    `recovery_hash_worker_pool_autoscale_pending{${labels}} ${current.autoscalePending}`,
     '# HELP recovery_hash_worker_pool_last_sample_timestamp_seconds Unix timestamp of the last status sample.',
     '# TYPE recovery_hash_worker_pool_last_sample_timestamp_seconds gauge',
     `recovery_hash_worker_pool_last_sample_timestamp_seconds{${labels}} ${timestamp}`,
     '',
   ].join('\n');
+}
+
+function status() {
+  const current = profiles[state.profile] || profiles.normal;
+  return {
+    schema: 'recovery.cloud-hash-worker-pool/v2',
+    observedAt: Date.now(),
+    uptimeSeconds: (Date.now() - startedAt) / 1000,
+    workerCount: current.workers,
+    minWorkers: current.minWorkers,
+    maxWorkers: current.maxWorkers,
+    activeTransfers: current.activeTransfers,
+    load: current.load < 0 ? null : current.load,
+    autoscale: Boolean(current.autoscale),
+    autoscaleInFlight: Boolean(current.autoscaleInFlight),
+    autoscalePending: Boolean(current.autoscalePending),
+  };
 }
 
 async function readJson(request) {
@@ -65,6 +98,10 @@ const server = http.createServer(async (request, response) => {
   }
   if (request.method === 'GET' && request.url === '/health') {
     json(response, 200, { ok: true, profile: state.profile });
+    return;
+  }
+  if (request.method === 'GET' && request.url === '/status') {
+    json(response, 200, status());
     return;
   }
   if (request.method === 'GET' && request.url === '/state') {
