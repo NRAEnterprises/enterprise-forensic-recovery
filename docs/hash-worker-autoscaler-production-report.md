@@ -1,7 +1,7 @@
 # Production Hash-Worker Autoscaler
 ## Architecture Report and Deployment Checklist
 
-**Repository:** `@enterprise-recovery/forensic-recovery@0.5.0`
+**Repository:** `@enterprise-recovery/forensic-recovery@0.5.1-rc.1`
 **Schema:** `recovery.cloud-hash-worker-pool/v2`
 **Metrics schema:** `recovery.cloud-hash-worker-metrics/v1`
 **Runtime:** Node.js 20 or later

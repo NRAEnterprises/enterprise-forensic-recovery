@@ -10,7 +10,7 @@ import { findNativeBinary, runNativeImage } from './native.js';
 import { reconstructProjects } from './project-reconstruction.js';
 import { BlobReader, ZipReader } from '@zip.js/zip.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1-rc.1';
 export const STATUS = Object.freeze({ RECOVERED: 'recovered', VERIFIED: 'verified', PARTIAL: 'partial', CARVED: 'carved', RECONSTRUCTED: 'reconstructed', UNCERTAIN: 'uncertain', ENCRYPTED: 'encrypted', CORRUPTED: 'corrupted', UNSUPPORTED: 'unsupported', UNRECOVERABLE: 'unrecoverable' });
 
 const SIGNATURES = [

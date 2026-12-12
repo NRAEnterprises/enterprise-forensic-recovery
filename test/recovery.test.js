@@ -27,7 +27,7 @@ async function hostZipAvailable() { return hostCommandAvailable('zip', ['-v']); 
 
 async function hostUnzipAvailable() { return hostCommandAvailable('unzip', ['-v']); }
 
-test('recovery catalogs define explicit result semantics and support classes', () => { const statuses = resultStatusCatalog(); const methods = recoveryMethodCatalog(); const compatibility = compatibilityCatalog(); assert.equal(STATUS.CARVED, 'carved'); assert.ok(statuses.statuses.some(item => item.name === 'reconstructed')); assert.ok(methods.methods.some(item => item.class === 'experimental')); assert.equal(compatibility.compatibility.currentVersion, '0.5.0'); });
+test('recovery catalogs define explicit result semantics and support classes', () => { const statuses = resultStatusCatalog(); const methods = recoveryMethodCatalog(); const compatibility = compatibilityCatalog(); assert.equal(STATUS.CARVED, 'carved'); assert.ok(statuses.statuses.some(item => item.name === 'reconstructed')); assert.ok(methods.methods.some(item => item.class === 'experimental')); assert.equal(compatibility.compatibility.currentVersion, '0.5.1-rc.1'); });
 
 test('creates case with read-only policy, inventories, identifies, and verifies', async () => {
   const root = await tempDir(); const input = path.join(root, 'input'); await fs.mkdir(input); const pdf = path.join(input, 'document.bin'); await fs.writeFile(pdf, Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.from('test') ]));
@@ -46,7 +46,7 @@ test('carves embedded PDF signature and refuses artifact overwrite', async () =>
 
 test('streaming carving recognizes expanded executable signatures', async () => { const root = await tempDir(); const file = path.join(root, 'mixed.bin'); const output = path.join(root, 'carved'); await fs.writeFile(file, Buffer.concat([Buffer.from('prefix'), Buffer.from([0x7f, 0x45, 0x4c, 0x46]), Buffer.from('payload')])); const result = await carveFile(file, output); assert.equal(result.hits, 1); assert.equal(result.artifacts[0].type, 'elf'); assert.equal(result.artifacts[0].status, 'uncertain'); });
 
-test('doctor returns explicit capability report', async () => { const d = await doctor(); assert.equal(d.schema, 'recovery.doctor/v1'); assert.equal(d.version, '0.5.0'); assert.equal(d.capabilities.hashing, true); assert.equal(typeof d.environment.isRoot, 'boolean'); assert.equal(typeof d.environment.writableTempDirectory, 'boolean'); assert.equal(typeof d.environment.filesystem.cwdFreeBytes, 'number'); assert.equal(typeof d.toolVersions.tar, 'string'); });
+test('doctor returns explicit capability report', async () => { const d = await doctor(); assert.equal(d.schema, 'recovery.doctor/v1'); assert.equal(d.version, '0.5.1-rc.1'); assert.equal(d.capabilities.hashing, true); assert.equal(typeof d.environment.isRoot, 'boolean'); assert.equal(typeof d.environment.writableTempDirectory, 'boolean'); assert.equal(typeof d.environment.filesystem.cwdFreeBytes, 'number'); assert.equal(typeof d.toolVersions.tar, 'string'); });
 
 test('audit chain verifies after case and source events', async () => { const root = await tempDir(); const input = path.join(root, 'input.txt'); await fs.writeFile(input, 'audit'); const caseDir = path.join(root, 'case'); await createCase(caseDir); await addSource(caseDir, input); const result = await verifyAudit(caseDir); assert.equal(result.ok, true); assert.equal(result.records, 2); });
 

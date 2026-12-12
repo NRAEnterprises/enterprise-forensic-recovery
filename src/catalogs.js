@@ -29,7 +29,7 @@ export const RECOVERY_METHODS = Object.freeze([
 
 export const COMPATIBILITY = Object.freeze({
   package: '@enterprise-recovery/forensic-recovery',
-  currentVersion: '0.5.0',
+  currentVersion: '0.5.1-rc.1',
   node: '>=20',
   reportCompatibility: 'Reports are additive within a major schema version; consumers must inspect schema identifiers.',
   caseCompatibility: 'Case schema v2 is validated on load; migration tooling is not yet provided.',
