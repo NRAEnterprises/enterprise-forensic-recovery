@@ -10,6 +10,7 @@ const loadProviderChildUrl = new URL('./load-provider-child.js', import.meta.url
 const availableCores = () => Math.max(1, os.availableParallelism?.() || 2);
 const CHILD_EXIT_WAIT_MS = 250;
 const WINDOWS_TASKKILL_TIMEOUT_MS = 1000;
+const WINDOWS_POST_KILL_WAIT_MS = 2000;
 
 function waitForChildExit(child, timeoutMs = CHILD_EXIT_WAIT_MS) {
   if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
@@ -39,8 +40,10 @@ async function stopChildProcess(child) {
   if (!child || child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === 'win32') {
     await runWindowsTaskkill(child.pid);
+    await waitForChildExit(child, WINDOWS_POST_KILL_WAIT_MS);
     if (child.exitCode === null && child.signalCode === null) {
       try { child.kill(); } catch { /* the child exited during teardown */ }
+      await waitForChildExit(child, WINDOWS_POST_KILL_WAIT_MS);
     }
   } else {
     try { child.kill('SIGKILL'); } catch { /* the child exited during teardown */ }

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -310,6 +313,39 @@ test('hash worker pool hard-cancels a hung isolated load provider', async () => 
   assert.equal(result.load, null);
   assert.ok(Date.now() - startedAt < 500);
   await workers.close();
+});
+
+test('hash worker pool terminates an isolated provider grandchild on Windows timeout', async (t) => {
+  if (process.platform !== 'win32') { t.skip('Windows process-tree cleanup is covered on Windows runners'); return; }
+  const markerDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hash-worker-grandchild-'));
+  const markerPath = path.join(markerDir, 'grandchild.pid');
+  const workers = new HashWorkerPool({
+    minWorkers: 1,
+    maxWorkers: 1,
+    loadProviderTimeoutMs: 50,
+    scaleIntervalMs: 60_000,
+    loadProviderProcess: {
+      modulePath: fileURLToPath(new URL('./fixtures/isolated-load-provider.mjs', import.meta.url)),
+      exportName: 'sample',
+      context: { mode: 'grandchild-hang', markerPath },
+    },
+  });
+  try {
+    const result = await workers.autoscaleNow();
+    assert.equal(result.load, null);
+    const grandchildPid = Number(await fs.readFile(markerPath, 'utf8'));
+    assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 0);
+    const deadline = Date.now() + 3_000;
+    let alive = true;
+    while (alive && Date.now() < deadline) {
+      try { process.kill(grandchildPid, 0); await new Promise((resolve) => setTimeout(resolve, 50)); }
+      catch { alive = false; }
+    }
+    assert.equal(alive, false, `grandchild process ${grandchildPid} survived process-tree cleanup`);
+  } finally {
+    await workers.close();
+    await fs.rm(markerDir, { recursive: true, force: true });
+  }
 });
 
 test('hash worker pool fails closed when an isolated provider cannot start', async () => {
