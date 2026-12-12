@@ -39,8 +39,8 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=moderate
       - name: Verify package syntax
-          shell: bash
-          run: for f in bin/*.js src/*.js; do node --check "$f" || exit 1; done
+        shell: bash
+        run: for f in bin/*.js src/*.js; do node --check "$f" || exit 1; done
 
   child-process-regression:
     name: Child-process teardown / Node ${{ matrix.node }} / ${{ matrix.os }}
@@ -87,6 +87,7 @@ jobs:
           name: child-process-teardown-${{ matrix.os }}-node-${{ matrix.node }}-${{ github.run_id }}
           path: teardown-process-diagnostics.txt
           if-no-files-found: warn
+          retention-days: 14
 
   hash-worker-alerts:
     name: Hash-worker Prometheus alert simulations
