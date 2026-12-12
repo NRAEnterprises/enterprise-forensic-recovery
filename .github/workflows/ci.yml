@@ -30,6 +30,8 @@ jobs:
         run: npm ci
       - name: Run tests in isolated files
         run: npm run test:isolated
+        env:
+          RECOVERY_TEST_TRACE: '1'
       - name: Check progress ledger
         run: npm run progress:check
       - name: Check package contents
