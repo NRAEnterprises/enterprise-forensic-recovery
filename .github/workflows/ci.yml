@@ -70,7 +70,26 @@ jobs:
         run: |
           "node=$((node --version))" | Out-File -FilePath teardown-process-diagnostics.txt -Encoding utf8
           "platform=$([System.Environment]::OSVersion.VersionString)" | Add-Content teardown-process-diagnostics.txt
+          "`n=== process table ===" | Add-Content teardown-process-diagnostics.txt
           tasklist /V | Add-Content teardown-process-diagnostics.txt
+          "`n=== network connections ===" | Add-Content teardown-process-diagnostics.txt
+          netstat -ano | Add-Content teardown-process-diagnostics.txt
+          if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
+            "`n=== PowerShell TCP connections ===" | Add-Content teardown-process-diagnostics.txt
+            Get-NetTCPConnection | Sort-Object OwningProcess,State,LocalPort | Format-Table -AutoSize | Out-String | Add-Content teardown-process-diagnostics.txt
+          }
+          "`n=== open file handles ===" | Add-Content teardown-process-diagnostics.txt
+          if (Get-Command openfiles.exe -ErrorAction SilentlyContinue) {
+            openfiles.exe /query /fo csv /nh 2>&1 | Add-Content teardown-process-diagnostics.txt
+          } else {
+            "openfiles.exe is unavailable on this runner" | Add-Content teardown-process-diagnostics.txt
+          }
+          if (Get-Command handle.exe -ErrorAction SilentlyContinue) {
+            "`n=== Sysinternals handle output ===" | Add-Content teardown-process-diagnostics.txt
+            handle.exe -accepteula -nobanner 2>&1 | Add-Content teardown-process-diagnostics.txt
+          } else {
+            "handle.exe is unavailable; openfiles output is the available handle source" | Add-Content teardown-process-diagnostics.txt
+          }
       - name: Capture POSIX process diagnostics
         if: always() && runner.os != 'Windows'
         shell: bash
@@ -78,7 +97,18 @@ jobs:
           {
             echo "node=$(node --version)"
             uname -a
+            echo
+            echo '=== process table ==='
             ps -axo pid,ppid,stat,etime,command
+            echo
+            echo '=== network connections ==='
+            lsof -nP -i 2>&1 || true
+            echo
+            echo '=== open file handles ==='
+            lsof -nP 2>&1 || true
+            echo
+            echo '=== deleted or unlinked open files ==='
+            lsof -nP +L1 2>&1 || true
           } > teardown-process-diagnostics.txt
       - name: Upload child-process diagnostics
         if: always()
