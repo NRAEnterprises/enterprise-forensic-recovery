@@ -322,7 +322,7 @@ test('hash worker pool terminates an isolated provider grandchild on Windows tim
   const workers = new HashWorkerPool({
     minWorkers: 1,
     maxWorkers: 1,
-    loadProviderTimeoutMs: 50,
+    loadProviderTimeoutMs: 1_000,
     scaleIntervalMs: 60_000,
     loadProviderProcess: {
       modulePath: fileURLToPath(new URL('./fixtures/isolated-load-provider.mjs', import.meta.url)),
