@@ -12,6 +12,7 @@ jobs:
   node:
     name: Node ${{ matrix.node }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -38,8 +39,54 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=moderate
       - name: Verify package syntax
+          shell: bash
+          run: for f in bin/*.js src/*.js; do node --check "$f" || exit 1; done
+
+  child-process-regression:
+    name: Child-process teardown / Node ${{ matrix.node }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22']
+        os: [macos-latest, windows-latest]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run focused child-process teardown regression tests
+        run: node --test --test-concurrency=1 --test-reporter=tap test/cloud-hash-workers.test.js test/cloud-isolated-load-provider.integration.test.js
+        timeout-minutes: 10
+      - name: Capture Windows process diagnostics
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "node=$((node --version))" | Out-File -FilePath teardown-process-diagnostics.txt -Encoding utf8
+          "platform=$([System.Environment]::OSVersion.VersionString)" | Add-Content teardown-process-diagnostics.txt
+          tasklist /V | Add-Content teardown-process-diagnostics.txt
+      - name: Capture POSIX process diagnostics
+        if: always() && runner.os != 'Windows'
         shell: bash
-        run: for f in bin/*.js src/*.js; do node --check "$f" || exit 1; done
+        run: |
+          {
+            echo "node=$(node --version)"
+            uname -a
+            ps -axo pid,ppid,stat,etime,command
+          } > teardown-process-diagnostics.txt
+      - name: Upload child-process diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: child-process-teardown-${{ matrix.os }}-node-${{ matrix.node }}-${{ github.run_id }}
+          path: teardown-process-diagnostics.txt
+          if-no-files-found: warn
 
   hash-worker-alerts:
     name: Hash-worker Prometheus alert simulations
@@ -84,7 +131,7 @@ jobs:
   package:
     name: Package release gate
     runs-on: ubuntu-latest
-    needs: [node, native]
+    needs: [node, child-process-regression, native]
     steps:
       - name: Check out source
         uses: actions/checkout@v4
