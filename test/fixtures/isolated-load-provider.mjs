@@ -1,10 +1,10 @@
 import { spawn } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
 export async function sample({ mode = 'value', value = 0.37, delayMs = 0 } = {}) {
   if (mode === 'hang') return new Promise(() => {});
   if (mode === 'grandchild-hang') {
     const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
-    await writeFile(context.markerPath, String(grandchild.pid));
+    writeFileSync(context.markerPath, String(grandchild.pid));
     return new Promise(() => {});
   }
   if (mode === 'exit') process.exit(23);
