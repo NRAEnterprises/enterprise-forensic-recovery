@@ -61,6 +61,7 @@
   },
   "scripts": {
     "test": "node --test",
+    "test:isolated": "node scripts/run-test-files-isolated.mjs",
     "start": "node bin/recovery.js",
     "doctor": "node bin/recovery.js doctor",
     "pack:check": "npm pack --dry-run",
