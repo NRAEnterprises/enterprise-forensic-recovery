@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -35,8 +35,20 @@ async function discoverTestFiles() {
     .sort();
 }
 
+async function discoverTestCases(file) {
+  const source = await readFile(file, 'utf8');
+  const cases = [];
+  const pattern = /\btest\(\s*(['"])(.*?)\1\s*,/gs;
+  for (const match of source.matchAll(pattern)) cases.push(match[2]);
+  return cases;
+}
+
 function displayPath(file) {
   return path.relative(repositoryRoot, file).split(path.sep).join('/');
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function killProcessTree(child) {
@@ -68,9 +80,12 @@ function killProcessTree(child) {
   });
 }
 
-function runFile(file, timeoutMs) {
+function runTestUnit(file, timeoutMs, testName = null) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=tap', file], {
+    const args = ['--test', '--test-concurrency=1', '--test-reporter=tap'];
+    if (testName !== null) args.push('--test-name-pattern', `^${escapeRegExp(testName)}$`);
+    args.push(file);
+    const child = spawn(process.execPath, args, {
       cwd: repositoryRoot,
       env: process.env,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -112,25 +127,36 @@ const discovered = options.files.length
 
 if (!discovered.length) throw new Error('No test files found');
 
-const startedAt = Date.now();
-const results = [];
+const units = [];
 for (const file of discovered) {
   const label = displayPath(file);
-  console.log(`\n=== ${label} (timeout ${options.timeoutMs} ms) ===`);
+  if (path.basename(file) === 'recovery.test.js') {
+    const testNames = await discoverTestCases(file);
+    if (!testNames.length) throw new Error(`No test cases found in ${label}`);
+    for (const testName of testNames) units.push({ file, label: `${label} :: ${testName}`, testName });
+  } else {
+    units.push({ file, label, testName: null });
+  }
+}
+
+const startedAt = Date.now();
+const results = [];
+for (const unit of units) {
+  console.log(`\n=== ${unit.label} (timeout ${options.timeoutMs} ms) ===`);
   const fileStartedAt = Date.now();
-  const result = await runFile(file, options.timeoutMs);
+  const result = await runTestUnit(unit.file, options.timeoutMs, unit.testName);
   const durationMs = Date.now() - fileStartedAt;
-  results.push({ file: label, durationMs, ...result });
+  results.push({ file: unit.label, durationMs, ...result });
   if (result.output) process.stdout.write(result.output);
   if (result.signal === 'TIMEOUT') {
-    console.error(`\nTIMEOUT: ${label} exceeded ${options.timeoutMs} ms`);
+    console.error(`\nTIMEOUT: ${unit.label} exceeded ${options.timeoutMs} ms`);
     break;
   }
   if (result.code !== 0) {
-    console.error(`\nFAIL: ${label} exited with ${result.code ?? result.signal}`);
+    console.error(`\nFAIL: ${unit.label} exited with ${result.code ?? result.signal}`);
     break;
   }
-  console.log(`PASS: ${label} (${durationMs} ms)`);
+  console.log(`PASS: ${unit.label} (${durationMs} ms)`);
 }
 
 console.log('\n=== isolated test summary ===');
