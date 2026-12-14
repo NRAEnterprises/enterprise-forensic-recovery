@@ -8,6 +8,20 @@ import { fileURLToPath } from 'node:url';
 import { TransferableBufferPool } from '../src/cloud/buffer-pool.js';
 import { HashWorkerPool } from '../src/cloud/hash-workers.js';
 
+async function waitForFile(file, timeoutMs = 1_500) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError;
+  while (Date.now() < deadline) {
+    try { return await fs.readFile(file, 'utf8'); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+  throw new Error(`timed out waiting for readiness marker ${file}: ${lastError?.message || 'file was not created'}`);
+}
+
 test('hash worker pool hashes transferred pool buffers and returns slots without copying', async () => {
   const bytes = Buffer.from('threaded-evidence-payload');
   const pool = new TransferableBufferPool({ slotBytes: 8, slots: 2 });
@@ -322,7 +336,7 @@ test('hash worker pool terminates an isolated provider grandchild on Windows tim
   const workers = new HashWorkerPool({
     minWorkers: 1,
     maxWorkers: 1,
-    loadProviderTimeoutMs: 1_000,
+    loadProviderTimeoutMs: 2_000,
     scaleIntervalMs: 60_000,
     loadProviderProcess: {
       modulePath: fileURLToPath(new URL('./fixtures/isolated-load-provider.mjs', import.meta.url)),
@@ -331,9 +345,11 @@ test('hash worker pool terminates an isolated provider grandchild on Windows tim
     },
   });
   try {
-    const result = await workers.autoscaleNow();
+    const operation = workers.autoscaleNow();
+    const markerContents = await waitForFile(markerPath);
+    const result = await operation;
     assert.equal(result.load, null);
-    const grandchildPid = Number(await fs.readFile(markerPath, 'utf8'));
+    const grandchildPid = Number(markerContents.trim());
     assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 0);
     const deadline = Date.now() + 3_000;
     let alive = true;
