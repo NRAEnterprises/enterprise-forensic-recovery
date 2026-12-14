@@ -244,7 +244,37 @@ A JSON file containing raw OAuth tokens is allowed only in a test fixture that i
 
 Google-native documents require an explicit export format selected by the operator. The result must record that the output is an export representation, not the original native provider object. Export format selection must be allowlisted; arbitrary MIME targets are rejected.
 
-The initial Google Drive adapter allowlists these MIME/extension pairs: PDF (`application/pdf`/`.pdf`), plain text (`text/plain`/`.txt`), DOCX, ODT, RTF, HTML, EPUB, XLSX, ODS, CSV, TSV, PPTX, ODP, JPEG, PNG, and SVG. MIME type and extension are validated as an exact pair; adding a provider format requires an explicit adapter change and test rather than accepting arbitrary custom MIME values.
+The initial Google Drive adapter allowlists the following conversion targets. The MIME type is the requested export target sent to the provider; the extension is the corresponding local evidence-artifact suffix.
+
+| Google-native source family | Export MIME type | Required extension |
+|---|---|---|
+| Docs | `application/pdf` | `.pdf` |
+| Docs | `text/plain` | `.txt` |
+| Docs | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | `.docx` |
+| Docs | `application/vnd.oasis.opendocument.text` | `.odt` |
+| Docs | `application/rtf` | `.rtf` |
+| Docs | `text/html` | `.html` |
+| Docs | `application/epub+zip` | `.epub` |
+| Sheets | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | `.xlsx` |
+| Sheets | `application/vnd.oasis.opendocument.spreadsheet` | `.ods` |
+| Sheets | `text/csv` | `.csv` |
+| Sheets | `text/tab-separated-values` | `.tsv` |
+| Slides | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | `.pptx` |
+| Slides | `application/vnd.oasis.opendocument.presentation` | `.odp` |
+| Drawings | `image/jpeg` | `.jpg` |
+| Drawings | `image/png` | `.png` |
+| Drawings | `image/svg+xml` | `.svg` |
+
+Integrators must pass one of these exact MIME/extension pairs in `DownloadRequest.export`; the adapter rejects a supported MIME paired with a different extension and rejects arbitrary MIME values. For example:
+
+```rust
+ExportFormat {
+    mime_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_string(),
+    extension: ".xlsx".to_string(),
+}
+```
+
+An allowlisted target advertises adapter support, not guaranteed availability for every object. The provider may reject a target based on the source object family, permissions, account policy, or current provider support; callers must surface that structured failure as an unverified acquisition. Exported bytes are a representation of the native object, not the original provider-native file, and the acquisition manifest must preserve the requested target MIME type and extension alongside the source object identity. Adding another target requires a coordinated adapter allowlist, capability, test, and documentation change rather than accepting arbitrary custom MIME values.
 
 ### Listing safety
 
@@ -411,7 +441,9 @@ Use a deterministic fake provider; do not use live credentials in the normal tes
 - Invalid or stale checkpoint.
 - HTTP 429 and bounded backoff.
 - HTTP 5xx retry exhaustion.
-- Google-native export allowlist.
+- Every Google-native export MIME/extension pair is accepted.
+- MIME/extension mismatches and arbitrary MIME values are rejected.
+- Provider rejection of an otherwise allowlisted target is reported as an unverified acquisition.
 - Output collision and source-path safety.
 - Cancellation leaves no falsely verified artifact.
 - Source and manifest immutability.
