@@ -805,6 +805,388 @@ fn io_error(message: &str, error: io::Error) -> CloudError {
 mod tests {
     use super::*;
     use crate::cloud::DownloadCheckpoint;
+    use std::future::Future;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
+
+    #[derive(Clone, Default)]
+    struct RecordingSinkState {
+        bytes: Vec<u8>,
+        committed: bool,
+        aborted: bool,
+    }
+
+    struct RecordingSink {
+        state: Arc<Mutex<RecordingSinkState>>,
+    }
+
+    impl DownloadSink for RecordingSink {
+        fn write_chunk(&mut self, offset: u64, bytes: &[u8]) -> io::Result<()> {
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|_| io::Error::other("recording sink state poisoned"))?;
+            if offset != state.bytes.len() as u64 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "recording sink received a non-contiguous chunk",
+                ));
+            }
+            state.bytes.extend_from_slice(bytes);
+            Ok(())
+        }
+
+        fn commit(self: Box<Self>) -> io::Result<()> {
+            self.state
+                .lock()
+                .map_err(|_| io::Error::other("recording sink state poisoned"))?
+                .committed = true;
+            Ok(())
+        }
+
+        fn abort(self: Box<Self>) {
+            if let Ok(mut state) = self.state.lock() {
+                state.aborted = true;
+            }
+        }
+    }
+
+    #[derive(Clone)]
+    struct FakeTransport {
+        files: Arc<Mutex<Vec<GoogleDriveFile>>>,
+        payload: Arc<Vec<u8>>,
+        provider_checksum: Option<ProviderChecksum>,
+        download_calls: Arc<AtomicUsize>,
+        last_download: Arc<Mutex<Option<GoogleDownloadRequest>>>,
+    }
+
+    impl FakeTransport {
+        fn new(files: Vec<GoogleDriveFile>, payload: &[u8]) -> Self {
+            Self {
+                files: Arc::new(Mutex::new(files)),
+                payload: Arc::new(payload.to_vec()),
+                provider_checksum: None,
+                download_calls: Arc::new(AtomicUsize::new(0)),
+                last_download: Arc::new(Mutex::new(None)),
+            }
+        }
+
+        fn with_checksum(mut self, checksum: &str) -> Self {
+            self.provider_checksum = Some(ProviderChecksum {
+                algorithm: ChecksumAlgorithm::Md5,
+                value: checksum.to_string(),
+            });
+            self
+        }
+
+        fn error(message: &str) -> CloudError {
+            adapter_error(
+                CloudErrorCode::ProviderUnavailable,
+                ErrorCategory::Provider,
+                false,
+                message,
+            )
+        }
+    }
+
+    impl GoogleDriveTransport for FakeTransport {
+        fn about<'a>(&'a self) -> BoxFuture<'a, CloudResult<GoogleAbout>> {
+            Box::pin(async { Err(Self::error("fake about is not configured")) })
+        }
+
+        fn list_files<'a>(
+            &'a self,
+            _request: GoogleListRequest,
+        ) -> BoxFuture<'a, CloudResult<GooglePage<GoogleDriveFile>>> {
+            Box::pin(async { Err(Self::error("fake listing is not configured")) })
+        }
+
+        fn get_file<'a>(
+            &'a self,
+            _object_id: &'a str,
+        ) -> BoxFuture<'a, CloudResult<GoogleDriveFile>> {
+            let files = Arc::clone(&self.files);
+            Box::pin(async move {
+                let mut files = files
+                    .lock()
+                    .map_err(|_| Self::error("fake file state poisoned"))?;
+                if files.is_empty() {
+                    return Err(Self::error("fake file sequence exhausted"));
+                }
+                Ok(files.remove(0))
+            })
+        }
+
+        fn list_revisions<'a>(
+            &'a self,
+            _object_id: &'a str,
+            _page_token: Option<String>,
+        ) -> BoxFuture<'a, CloudResult<GooglePage<GoogleDriveRevision>>> {
+            Box::pin(async { Err(Self::error("fake revisions are not configured")) })
+        }
+
+        fn get_revision<'a>(
+            &'a self,
+            _object_id: &'a str,
+            _version_id: &'a str,
+        ) -> BoxFuture<'a, CloudResult<GoogleDriveRevision>> {
+            Box::pin(async { Err(Self::error("fake revision is not configured")) })
+        }
+
+        fn download_media<'a>(
+            &'a self,
+            request: GoogleDownloadRequest,
+            mut sink: Box<dyn DownloadSink>,
+        ) -> BoxFuture<'a, CloudResult<GoogleDownloadResponse>> {
+            let payload = Arc::clone(&self.payload);
+            let provider_checksum = self.provider_checksum.clone();
+            let download_calls = Arc::clone(&self.download_calls);
+            let last_download = Arc::clone(&self.last_download);
+            Box::pin(async move {
+                download_calls.fetch_add(1, Ordering::Relaxed);
+                last_download
+                    .lock()
+                    .map_err(|_| Self::error("fake request state poisoned"))?
+                    .replace(request.clone());
+                let start = request.start_offset as usize;
+                if start > payload.len() {
+                    return Err(Self::error("fake range starts past payload"));
+                }
+                let bytes = &payload[start..];
+                let midpoint = bytes.len() / 2;
+                for (offset, chunk) in [
+                    (start, &bytes[..midpoint]),
+                    (start + midpoint, &bytes[midpoint..]),
+                ] {
+                    if !chunk.is_empty() {
+                        sink.write_chunk(offset as u64, chunk).map_err(|error| {
+                            Self::error(&format!("fake sink write failed: {error}"))
+                        })?;
+                    }
+                }
+                Ok(GoogleDownloadResponse {
+                    receipt: GoogleTransferReceipt {
+                        bytes_transferred: bytes.len() as u64,
+                        request_ids: vec!["fake-request-1".to_string()],
+                        retries: 0,
+                        rate_limit_events: 0,
+                        provider_checksum,
+                    },
+                    sink,
+                })
+            })
+        }
+
+        fn revoke<'a>(&'a self) -> BoxFuture<'a, CloudResult<()>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    fn block_on<F: Future>(future: F) -> F::Output {
+        fn clone(_: *const ()) -> RawWaker {
+            RawWaker::new(std::ptr::null(), &VTABLE)
+        }
+        fn wake(_: *const ()) {}
+        fn wake_by_ref(_: *const ()) {}
+        fn drop(_: *const ()) {}
+        static VTABLE: RawWakerVTable = RawWakerVTable::new(clone, wake, wake_by_ref, drop);
+        let waker = unsafe { Waker::from_raw(RawWaker::new(std::ptr::null(), &VTABLE)) };
+        let mut context = Context::from_waker(&waker);
+        let mut future = std::pin::pin!(future);
+        loop {
+            match future.as_mut().poll(&mut context) {
+                Poll::Ready(value) => return value,
+                Poll::Pending => std::thread::yield_now(),
+            }
+        }
+    }
+
+    fn test_file() -> GoogleDriveFile {
+        GoogleDriveFile {
+            id: "file-1".to_string(),
+            name: "evidence.bin".to_string(),
+            mime_type: Some("application/octet-stream".to_string()),
+            size: Some(22),
+            created_time: Some("2026-01-01T00:00:00Z".to_string()),
+            modified_time: Some("2026-01-02T00:00:00Z".to_string()),
+            md5_checksum: None,
+            trashed: false,
+            parents: vec!["folder-1".to_string()],
+            web_view_link: None,
+            version: None,
+            head_revision_id: None,
+        }
+    }
+
+    fn test_account() -> CloudAccountContext {
+        CloudAccountContext {
+            provider: PROVIDER_ID.to_string(),
+            subject_hash: "subject-hash".to_string(),
+            display_name: None,
+            email_redacted: None,
+            domain: None,
+            scopes: vec![DRIVE_READ_ONLY_SCOPE.to_string()],
+            retrieved_at: "2026-01-03T00:00:00Z".to_string(),
+            evidence: "test-account".to_string(),
+        }
+    }
+
+    fn test_request(max_bytes: u64) -> DownloadRequest {
+        DownloadRequest {
+            object_id: "file-1".to_string(),
+            version_id: None,
+            destination: "/case/evidence.bin".to_string(),
+            checkpoint: None,
+            max_bytes,
+            export: None,
+        }
+    }
+
+    fn test_connector(
+        transport: Arc<FakeTransport>,
+        policy: CloudPolicy,
+    ) -> GoogleDriveConnector<FakeTransport> {
+        GoogleDriveConnector::new(
+            transport,
+            policy,
+            test_account(),
+            "auth-record-1",
+            vec![DRIVE_READ_ONLY_SCOPE.to_string()],
+        )
+        .expect("test connector")
+    }
+
+    fn permitted_policy(max_bytes: u64) -> CloudPolicy {
+        CloudPolicy {
+            read_only: true,
+            allow_network: true,
+            allow_cloud: true,
+            max_bytes,
+        }
+    }
+
+    #[test]
+    fn download_integration_hashes_and_commits_verified_bytes() {
+        let payload = b"forensic cloud fixture";
+        let transport = Arc::new(
+            FakeTransport::new(vec![test_file(), test_file(), test_file()], payload)
+                .with_checksum(&format!("{:x}", Md5::digest(payload))),
+        );
+        let connector = test_connector(Arc::clone(&transport), permitted_policy(1024));
+        let sink_state = Arc::new(Mutex::new(RecordingSinkState::default()));
+        let result = block_on(connector.download_object(
+            test_request(1024),
+            Box::new(RecordingSink {
+                state: Arc::clone(&sink_state),
+            }),
+        ))
+        .expect("verified download");
+        let sink = sink_state.lock().expect("sink state");
+        assert_eq!(sink.bytes, payload);
+        assert!(sink.committed);
+        assert!(!sink.aborted);
+        assert_eq!(result.status, CloudStatus::Verified);
+        assert_eq!(result.bytes_transferred, payload.len() as u64);
+        assert_eq!(result.provider_checksum.as_ref().unwrap().matched, true);
+        assert_eq!(transport.download_calls.load(Ordering::Relaxed), 1);
+        assert_eq!(result.provenance.request_ids, vec!["fake-request-1"]);
+    }
+
+    #[test]
+    fn download_integration_denies_network_before_transport_access() {
+        let transport = Arc::new(FakeTransport::new(Vec::new(), b"blocked"));
+        let connector = test_connector(
+            Arc::clone(&transport),
+            CloudPolicy {
+                read_only: true,
+                allow_network: false,
+                allow_cloud: true,
+                max_bytes: 1024,
+            },
+        );
+        let sink_state = Arc::new(Mutex::new(RecordingSinkState::default()));
+        let error = block_on(connector.download_object(
+            test_request(1024),
+            Box::new(RecordingSink {
+                state: Arc::clone(&sink_state),
+            }),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code, CloudErrorCode::PolicyNetworkDenied);
+        assert_eq!(transport.download_calls.load(Ordering::Relaxed), 0);
+        let sink = sink_state.lock().expect("sink state");
+        assert!(sink.bytes.is_empty());
+        assert!(!sink.committed);
+        assert!(!sink.aborted);
+    }
+
+    #[test]
+    fn download_integration_aborts_on_provider_checksum_mismatch() {
+        let transport = Arc::new(
+            FakeTransport::new(
+                vec![test_file(), test_file(), test_file()],
+                b"checksum fixture",
+            )
+            .with_checksum(&"0".repeat(32)),
+        );
+        let connector = test_connector(Arc::clone(&transport), permitted_policy(1024));
+        let sink_state = Arc::new(Mutex::new(RecordingSinkState::default()));
+        let error = block_on(connector.download_object(
+            test_request(1024),
+            Box::new(RecordingSink {
+                state: Arc::clone(&sink_state),
+            }),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code, CloudErrorCode::ChecksumMismatch);
+        let sink = sink_state.lock().expect("sink state");
+        assert!(!sink.committed);
+        assert!(sink.aborted);
+    }
+
+    #[test]
+    fn download_integration_aborts_when_unpinned_object_changes() {
+        let mut changed = test_file();
+        changed.modified_time = Some("2026-01-04T00:00:00Z".to_string());
+        let transport = Arc::new(FakeTransport::new(
+            vec![test_file(), test_file(), changed],
+            b"version fixture",
+        ));
+        let connector = test_connector(Arc::clone(&transport), permitted_policy(1024));
+        let sink_state = Arc::new(Mutex::new(RecordingSinkState::default()));
+        let error = block_on(connector.download_object(
+            test_request(1024),
+            Box::new(RecordingSink {
+                state: Arc::clone(&sink_state),
+            }),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code, CloudErrorCode::VersionChanged);
+        let sink = sink_state.lock().expect("sink state");
+        assert!(!sink.committed);
+        assert!(sink.aborted);
+    }
+
+    #[test]
+    fn download_integration_aborts_when_transfer_quota_is_exceeded() {
+        let transport = Arc::new(FakeTransport::new(
+            vec![test_file(), test_file(), test_file()],
+            b"quota fixture",
+        ));
+        let connector = test_connector(Arc::clone(&transport), permitted_policy(1024));
+        let sink_state = Arc::new(Mutex::new(RecordingSinkState::default()));
+        let error = block_on(connector.download_object(
+            test_request(3),
+            Box::new(RecordingSink {
+                state: Arc::clone(&sink_state),
+            }),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code, CloudErrorCode::QuotaExceeded);
+        let sink = sink_state.lock().expect("sink state");
+        assert!(!sink.committed);
+        assert!(sink.aborted);
+    }
 
     #[test]
     fn typed_drive_query_is_bounded_and_escaped() {
