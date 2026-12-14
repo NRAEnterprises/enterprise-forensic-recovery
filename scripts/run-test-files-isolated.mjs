@@ -51,11 +51,35 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function waitForChildExit(child, timeoutMs = 2_000) {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve) => {
+    let timer;
+    const done = () => {
+      clearTimeout(timer);
+      child.off('exit', done);
+      child.off('close', done);
+      resolve();
+    };
+    timer = setTimeout(done, timeoutMs);
+    timer.unref?.();
+    child.once('exit', done);
+    child.once('close', done);
+  });
+}
+
 function killProcessTree(child) {
   if (!child.pid) return Promise.resolve();
   if (process.platform === 'win32') {
     return new Promise((resolve) => {
-      execFile('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 10_000 }, () => resolve());
+      execFile('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 10_000 }, async () => {
+        await waitForChildExit(child);
+        if (child.exitCode === null && child.signalCode === null) {
+          try { child.kill(); } catch { /* already exited */ }
+          await waitForChildExit(child);
+        }
+        resolve();
+      });
     });
   }
   try {

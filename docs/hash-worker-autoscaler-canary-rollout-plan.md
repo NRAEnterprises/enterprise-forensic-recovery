@@ -174,24 +174,24 @@ Complete the rollout only after the majority stage is stable. Retain heightened 
 
 ## 6. Prometheus and Alertmanager validation
 
-At every stage, validate these queries for the canary and fleet aggregate:
+At every stage, validate these queries for the canary and fleet aggregate. Replace `<scrape-job>` with the job label recorded for the target; the local integration fixture uses `hash-worker-fixture`, while production deployments may use a different configured job name. The exporter metrics use the `schema` label shown below rather than a `component` label.
 
 ```promql
-up{job="hash-worker-pool"}
+up{job="<scrape-job>"}
 
-recovery_hash_worker_pool_workers{component="hash-worker-pool"}
+recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"}
 
-recovery_hash_worker_pool_active_transfers{component="hash-worker-pool"}
+recovery_hash_worker_pool_active_transfers{schema="recovery.cloud-hash-worker-metrics/v1"}
 
-recovery_hash_worker_pool_load_ratio{component="hash-worker-pool"}
+recovery_hash_worker_pool_load_ratio{schema="recovery.cloud-hash-worker-metrics/v1"}
 
-recovery_hash_worker_pool_autoscale_in_flight{component="hash-worker-pool"}
+recovery_hash_worker_pool_autoscale_in_flight{schema="recovery.cloud-hash-worker-metrics/v1"}
 
-recovery_hash_worker_pool_autoscale_pending{component="hash-worker-pool"}
+recovery_hash_worker_pool_autoscale_pending{schema="recovery.cloud-hash-worker-metrics/v1"}
 
-recovery_hash_worker_pool_active_transfers
+recovery_hash_worker_pool_active_transfers{schema="recovery.cloud-hash-worker-metrics/v1"}
 /
-clamp_min(recovery_hash_worker_pool_workers, 1)
+clamp_min(recovery_hash_worker_pool_workers{schema="recovery.cloud-hash-worker-metrics/v1"}, 1)
 ```
 
 Confirm that alert state changes are visible in Prometheus and that Alertmanager delivers both firing and resolved events to the intended receiver. Preserve alert fingerprints, timestamps, labels, receiver response codes, and the corresponding application metrics.

@@ -6,6 +6,7 @@ const BASE_URL = (process.env.HASH_WORKER_METRICS_URL || process.argv[2] || 'htt
 const STATUS_SCHEMA = 'recovery.cloud-hash-worker-pool/v2';
 const METRICS_SCHEMA = 'recovery.cloud-hash-worker-metrics/v1';
 const MAX_SAMPLE_AGE_SECONDS = Number(process.env.MAX_SAMPLE_AGE_SECONDS || 30);
+const REQUEST_TIMEOUT_MS = Number(process.env.REQUEST_TIMEOUT_MS || 15_000);
 const REQUIRED_METRICS = [
   'recovery_hash_worker_pool_workers',
   'recovery_hash_worker_pool_min_workers',
@@ -26,9 +27,16 @@ function fail(message) {
 }
 
 async function get(path, expectedType) {
-  const response = await fetch(`${BASE_URL}${path}`, { headers: { accept: expectedType } });
-  if (!response.ok) fail(`${path} returned HTTP ${response.status}`);
-  return response.text();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  timer.unref?.();
+  try {
+    const response = await fetch(`${BASE_URL}${path}`, { headers: { accept: expectedType }, signal: controller.signal });
+    if (!response.ok) fail(`${path} returned HTTP ${response.status}`);
+    return await response.text();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function parseMetricSamples(text) {
@@ -110,6 +118,9 @@ async function main() {
   if (!Number.isFinite(MAX_SAMPLE_AGE_SECONDS) || MAX_SAMPLE_AGE_SECONDS <= 0) {
     fail('MAX_SAMPLE_AGE_SECONDS must be a positive number');
   }
+  if (!Number.isFinite(REQUEST_TIMEOUT_MS) || REQUEST_TIMEOUT_MS <= 0) {
+    fail('REQUEST_TIMEOUT_MS must be a positive number');
+  }
 
   const status = JSON.parse(await get('/status', 'application/json'));
   const metricsText = await get('/metrics', 'text/plain');
@@ -144,7 +155,7 @@ async function main() {
   validateMetricSamples(samples);
 
   const warnings = [];
-  if (status.load === null) warnings.push('load provider is unavailable; transfer-demand sizing is active');
+  if (status.autoscale && status.load === null) warnings.push('load provider is unavailable; transfer-demand sizing is active');
   if (status.activeTransfers / Math.max(status.workerCount, 1) > 4) warnings.push('critical transfer pressure is currently present');
   if (status.workerCount === status.maxWorkers && status.activeTransfers > 2 * status.workerCount) warnings.push('pool is at maximum capacity under demand');
 

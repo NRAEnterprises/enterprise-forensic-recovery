@@ -130,6 +130,7 @@ export class HashWorkerPool {
     this.autoscaleRequestsTotal = 0;
     this.autoscaleOperationsTotal = 0;
     this.autoscaleCoalescedRequestsTotal = 0;
+    this.isolatedCleanup = new Set();
 
     positiveInteger(this.scaleIntervalMs, 'scaleIntervalMs');
     positiveInteger(this.loadProviderTimeoutMs, 'loadProviderTimeoutMs');
@@ -169,6 +170,7 @@ export class HashWorkerPool {
   autoscaleRequestsTotal;
   autoscaleOperationsTotal;
   autoscaleCoalescedRequestsTotal;
+  isolatedCleanup;
 
   get workerCount() {
     return this.workers.length;
@@ -342,56 +344,67 @@ export class HashWorkerPool {
     }
   }
 
+  #trackIsolatedCleanup(cleanup) {
+    const tracked = Promise.resolve().then(cleanup).catch(() => {});
+    this.isolatedCleanup.add(tracked);
+    tracked.then(() => this.isolatedCleanup.delete(tracked), () => this.isolatedCleanup.delete(tracked));
+  }
+
   #readIsolatedLoad(moduleSpecifier, exportName, context, signal) {
-    const child = fork(fileURLToPath(loadProviderChildUrl), [moduleSpecifier, exportName], {
-      cwd: process.cwd(),
-      env: {
-        PATH: process.env.PATH || '',
-        ...(process.env.NODE_PATH ? { NODE_PATH: process.env.NODE_PATH } : {}),
-      },
-      execArgv: [],
-      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    });
     return new Promise((resolve, reject) => {
       let settled = false;
-      const finish = async (error, value, { forceStop = false } = {}) => {
+      let child = null;
+      const settle = (error, value, { forceStop = false } = {}) => {
         if (settled) return;
         settled = true;
         signal?.removeEventListener('abort', abort);
-        child.removeAllListeners('message');
-        child.removeAllListeners('error');
-        child.removeAllListeners('exit');
-        child.removeAllListeners('close');
-        if (forceStop) await stopChildProcess(child);
-        else await disconnectChildProcess(child);
+        child?.removeAllListeners('message');
+        child?.removeAllListeners('error');
+        child?.removeAllListeners('exit');
+        child?.removeAllListeners('close');
+        if (child) this.#trackIsolatedCleanup(() => forceStop ? stopChildProcess(child) : disconnectChildProcess(child));
         if (error) reject(error);
         else resolve(value);
       };
       const abort = () => {
         const error = new Error('isolated load provider aborted');
         error.name = 'AbortError';
-        void finish(error, undefined, { forceStop: true });
+        settle(error, undefined, { forceStop: true });
       };
       signal?.addEventListener('abort', abort, { once: true });
-      child.on('message', (message) => {
-        if (message?.type === 'result') void finish(null, message.value);
-        else if (message?.type === 'error' || message?.type === 'startup-error') {
-          const error = new Error(message.message);
-          error.name = message.name || 'LoadProviderError';
-          void finish(error);
-        }
-      });
-      child.on('error', (error) => void finish(error));
-      child.on('exit', (code, signalName) => {
-        if (!settled) void finish(new Error(`isolated load provider exited before responding (${signalName || code})`));
-      });
-      try {
-        child.send({ type: 'sample', context }, (error) => {
-          if (error) void finish(error);
+      const start = async () => {
+        await Promise.allSettled([...this.isolatedCleanup]);
+        if (signal?.aborted) return;
+        child = fork(fileURLToPath(loadProviderChildUrl), [moduleSpecifier, exportName], {
+          cwd: process.cwd(),
+          env: {
+            PATH: process.env.PATH || '',
+            ...(process.env.NODE_PATH ? { NODE_PATH: process.env.NODE_PATH } : {}),
+          },
+          execArgv: [],
+          stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
         });
-      } catch (error) {
-        void finish(error);
-      }
+        child.on('message', (message) => {
+          if (message?.type === 'result') settle(null, message.value);
+          else if (message?.type === 'error' || message?.type === 'startup-error') {
+            const error = new Error(message.message);
+            error.name = message.name || 'LoadProviderError';
+            settle(error);
+          }
+        });
+        child.on('error', (error) => settle(error));
+        child.on('exit', (code, signalName) => {
+          if (!settled) settle(new Error(`isolated load provider exited before responding (${signalName || code})`));
+        });
+        try {
+          child.send({ type: 'sample', context }, (error) => {
+            if (error) settle(error);
+          });
+        } catch (error) {
+          settle(error);
+        }
+      };
+      start().catch((error) => settle(error));
     });
   }
 
@@ -428,6 +441,7 @@ export class HashWorkerPool {
       this.autoscalePending?.promise,
     ].filter(Boolean);
     await Promise.allSettled(autoscaleOperations);
+    await Promise.allSettled([...this.isolatedCleanup]);
     this.closed = true;
     await Promise.all(this.workers.map(({ worker }) => worker.terminate()));
     this.workers = [];
