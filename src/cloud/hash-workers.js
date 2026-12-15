@@ -1,5 +1,5 @@
 import os from 'node:os';
-import { fork } from 'node:child_process';
+import { execFile, fork } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { POOL_SCHEMA } from './buffer-pool.js';
@@ -8,6 +8,57 @@ const HASH_POOL_SCHEMA = 'recovery.cloud-hash-worker-pool/v2';
 const workerUrl = new URL('./hash-worker.js', import.meta.url);
 const loadProviderChildUrl = new URL('./load-provider-child.js', import.meta.url);
 const availableCores = () => Math.max(1, os.availableParallelism?.() || 2);
+const CHILD_EXIT_WAIT_MS = 250;
+const WINDOWS_TASKKILL_TIMEOUT_MS = 1000;
+const WINDOWS_POST_KILL_WAIT_MS = 2000;
+
+function waitForChildExit(child, timeoutMs = CHILD_EXIT_WAIT_MS) {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve) => {
+    let timer;
+    const done = () => {
+      clearTimeout(timer);
+      child.off('exit', done);
+      child.off('close', done);
+      resolve();
+    };
+    timer = setTimeout(done, timeoutMs);
+    timer.unref?.();
+    child.once('exit', done);
+    child.once('close', done);
+  });
+}
+
+function runWindowsTaskkill(pid) {
+  if (process.platform !== 'win32' || !pid) return Promise.resolve();
+  return new Promise((resolve) => {
+    execFile('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { timeout: WINDOWS_TASKKILL_TIMEOUT_MS }, () => resolve());
+  });
+}
+
+async function stopChildProcess(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  if (process.platform === 'win32') {
+    await runWindowsTaskkill(child.pid);
+    await waitForChildExit(child, WINDOWS_POST_KILL_WAIT_MS);
+    if (child.exitCode === null && child.signalCode === null) {
+      try { child.kill(); } catch { /* the child exited during teardown */ }
+      await waitForChildExit(child, WINDOWS_POST_KILL_WAIT_MS);
+    }
+  } else {
+    try { child.kill('SIGKILL'); } catch { /* the child exited during teardown */ }
+  }
+  await waitForChildExit(child);
+}
+
+async function disconnectChildProcess(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  if (child.connected) {
+    try { child.disconnect(); } catch { /* the IPC channel closed during teardown */ }
+  }
+  await waitForChildExit(child);
+  if (child.exitCode === null && child.signalCode === null) await stopChildProcess(child);
+}
 
 function positiveInteger(value, name) {
   if (!Number.isSafeInteger(value) || value < 1) throw new TypeError(`${name} must be a positive safe integer`);
@@ -79,6 +130,7 @@ export class HashWorkerPool {
     this.autoscaleRequestsTotal = 0;
     this.autoscaleOperationsTotal = 0;
     this.autoscaleCoalescedRequestsTotal = 0;
+    this.isolatedCleanup = new Set();
 
     positiveInteger(this.scaleIntervalMs, 'scaleIntervalMs');
     positiveInteger(this.loadProviderTimeoutMs, 'loadProviderTimeoutMs');
@@ -118,6 +170,7 @@ export class HashWorkerPool {
   autoscaleRequestsTotal;
   autoscaleOperationsTotal;
   autoscaleCoalescedRequestsTotal;
+  isolatedCleanup;
 
   get workerCount() {
     return this.workers.length;
@@ -291,54 +344,67 @@ export class HashWorkerPool {
     }
   }
 
+  #trackIsolatedCleanup(cleanup) {
+    const tracked = Promise.resolve().then(cleanup).catch(() => {});
+    this.isolatedCleanup.add(tracked);
+    tracked.then(() => this.isolatedCleanup.delete(tracked), () => this.isolatedCleanup.delete(tracked));
+  }
+
   #readIsolatedLoad(moduleSpecifier, exportName, context, signal) {
-    const child = fork(fileURLToPath(loadProviderChildUrl), [moduleSpecifier, exportName], {
-      cwd: process.cwd(),
-      env: {
-        PATH: process.env.PATH || '',
-        ...(process.env.NODE_PATH ? { NODE_PATH: process.env.NODE_PATH } : {}),
-      },
-      execArgv: [],
-      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    });
     return new Promise((resolve, reject) => {
       let settled = false;
-      const finish = (error, value) => {
+      let child = null;
+      const settle = (error, value, { forceStop = false } = {}) => {
         if (settled) return;
         settled = true;
         signal?.removeEventListener('abort', abort);
-        child.removeAllListeners('message');
-        child.removeAllListeners('error');
-        child.removeAllListeners('exit');
+        child?.removeAllListeners('message');
+        child?.removeAllListeners('error');
+        child?.removeAllListeners('exit');
+        child?.removeAllListeners('close');
+        if (child) this.#trackIsolatedCleanup(() => forceStop ? stopChildProcess(child) : disconnectChildProcess(child));
         if (error) reject(error);
         else resolve(value);
       };
       const abort = () => {
-        child.kill('SIGKILL');
         const error = new Error('isolated load provider aborted');
         error.name = 'AbortError';
-        finish(error);
+        settle(error, undefined, { forceStop: true });
       };
       signal?.addEventListener('abort', abort, { once: true });
-      child.on('message', (message) => {
-        if (message?.type === 'result') finish(null, message.value);
-        else if (message?.type === 'error' || message?.type === 'startup-error') {
-          const error = new Error(message.message);
-          error.name = message.name || 'LoadProviderError';
-          finish(error);
-        }
-      });
-      child.on('error', (error) => finish(error));
-      child.on('exit', (code, signalName) => {
-        if (!settled) finish(new Error(`isolated load provider exited before responding (${signalName || code})`));
-      });
-      try {
-        child.send({ type: 'sample', context }, (error) => {
-          if (error) finish(error);
+      const start = async () => {
+        await Promise.allSettled([...this.isolatedCleanup]);
+        if (signal?.aborted) return;
+        child = fork(fileURLToPath(loadProviderChildUrl), [moduleSpecifier, exportName], {
+          cwd: process.cwd(),
+          env: {
+            PATH: process.env.PATH || '',
+            ...(process.env.NODE_PATH ? { NODE_PATH: process.env.NODE_PATH } : {}),
+          },
+          execArgv: [],
+          stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
         });
-      } catch (error) {
-        finish(error);
-      }
+        child.on('message', (message) => {
+          if (message?.type === 'result') settle(null, message.value);
+          else if (message?.type === 'error' || message?.type === 'startup-error') {
+            const error = new Error(message.message);
+            error.name = message.name || 'LoadProviderError';
+            settle(error);
+          }
+        });
+        child.on('error', (error) => settle(error));
+        child.on('exit', (code, signalName) => {
+          if (!settled) settle(new Error(`isolated load provider exited before responding (${signalName || code})`));
+        });
+        try {
+          child.send({ type: 'sample', context }, (error) => {
+            if (error) settle(error);
+          });
+        } catch (error) {
+          settle(error);
+        }
+      };
+      start().catch((error) => settle(error));
     });
   }
 
@@ -375,6 +441,7 @@ export class HashWorkerPool {
       this.autoscalePending?.promise,
     ].filter(Boolean);
     await Promise.allSettled(autoscaleOperations);
+    await Promise.allSettled([...this.isolatedCleanup]);
     this.closed = true;
     await Promise.all(this.workers.map(({ worker }) => worker.terminate()));
     this.workers = [];

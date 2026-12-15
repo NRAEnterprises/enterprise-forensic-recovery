@@ -1,7 +1,7 @@
 # Production Hash-Worker Autoscaler
 ## Architecture Report and Deployment Checklist
 
-**Repository:** `@enterprise-recovery/forensic-recovery@0.5.0`
+**Repository:** `@enterprise-recovery/forensic-recovery@0.5.1-rc.1`
 **Schema:** `recovery.cloud-hash-worker-pool/v2`
 **Metrics schema:** `recovery.cloud-hash-worker-metrics/v1`
 **Runtime:** Node.js 20 or later
@@ -263,8 +263,8 @@ schema="recovery.cloud-hash-worker-metrics/v1"
 
 ```text
 recovery_hash_worker_pool_workers
-grecovery_hash_worker_pool_min_workers
-grecovery_hash_worker_pool_max_workers
+recovery_hash_worker_pool_min_workers
+recovery_hash_worker_pool_max_workers
 recovery_hash_worker_pool_active_transfers
 recovery_hash_worker_pool_load_ratio
 recovery_hash_worker_pool_autoscale

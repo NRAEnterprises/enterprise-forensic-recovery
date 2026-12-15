@@ -2,9 +2,17 @@
 
 A local-first npm CLI and SDK for evidence-preserving inventory, file identification, archive validation, extraction, carving, project analysis, and verification. It is designed for authorized enterprise recovery work and incident response.
 
+## Current release status
+
+The repository is tracking `0.5.1-rc.1`, an unreleased release candidate. The candidate includes cross-platform isolated-provider process-tree teardown hardening, a Windows grandchild regression test, capability-aware ZIP tests, Prometheus/Alertmanager observability, autoscaler validation, and staged rollout documentation.
+
+PR #3 is not release-ready yet. The latest hosted Windows general and teardown jobs still fail while the grandchild fixture startup/marker protocol is being corrected; macOS, package, review, merge, and release gates must also be revalidated on the final commit. No `v0.5.1` tag or package publication has been created.
+
+The Kilo Code Review check currently reports unavailable credits rather than a code finding. The documented path is repository-owner approval or an authorized temporary required-check policy change, with no bypass of failing tests or package gates.
+
 ## What this release does
 
-The 0.5.0 release adds a dedicated bounded ext orphan-chain walker and JBD2 transaction evidence analyzer while retaining the versioned case/report foundations, read-only policy enforcement, hash-chained audit records, safe output-path checks, duplicate-source protection, bounded binary diagnostics, stable exit codes, validated CLI options, and policy inspection commands.
+The 0.5.1 release candidate adds cross-platform isolated-provider teardown and production hash-worker observability while retaining the bounded ext orphan-chain walker, JBD2 transaction evidence analyzer, versioned case/report foundations, read-only policy enforcement, hash-chained audit records, safe output-path checks, duplicate-source protection, bounded binary diagnostics, stable exit codes, validated CLI options, and policy inspection commands.
 
 The `doctor` command reports optional host utilities, native accelerator availability, effective UID/GID and root status, writable working and temporary directories, locale/timezone, memory, filesystem free space, and the clock timestamp. Cloud connectors and filesystem-specific undelete modules remain unavailable and are reported explicitly.
 
